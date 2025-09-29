@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Controllers\API;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use DB;
+use App\Models\Cart;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Payment;
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
+
+class CheckoutController extends Controller
+{
+    public function checkout(Request $request)
+    {
+        $user = $request->user();
+        if (!$user) return response()->json(['message'=>'Unauthorized'],401);
+
+        $cart = Cart::where('user_id',$user->id)->with('items.product','items.variant')->first();
+        if (!$cart || $cart->items->isEmpty()) return response()->json(['message'=>'Cart empty'],400);
+
+        $data = $request->validate([
+            'shipping_address_id' => 'required|integer|exists:addresses,address_id',
+            'billing_address_id' => 'nullable|integer|exists:addresses,address_id',
+            'payment_method' => 'required|in:gateway,cod,wallet',
+            'coupon_code' => 'nullable|string'
+        ]);
+
+        return DB::transaction(function() use($user,$cart,$data){
+            // Build order
+            $subtotal = 0;
+            foreach($cart->items as $item){
+                $subtotal += $item->price_at_add * $item->qty;
+            }
+            $shipping = 0;
+            $tax = 0;
+            $discount = 0;
+
+            // apply coupon if provided
+            if (!empty($data['coupon_code'])) {
+                $coupon = Coupon::where('code',$data['coupon_code'])->where('is_active',true)->first();
+                if (!$coupon) {
+                    return response()->json(['message'=>'Invalid coupon'],400);
+                }
+                $now = now();
+                if ($coupon->valid_from && $now->lt($coupon->valid_from)) {
+                    return response()->json(['message'=>'Coupon not yet valid'],400);
+                }
+                if ($coupon->valid_to && $now->gt($coupon->valid_to)) {
+                    return response()->json(['message'=>'Coupon expired'],400);
+                }
+                if ($coupon->min_order_amount && $subtotal < $coupon->min_order_amount) {
+                    return response()->json(['message'=>'Order does not meet coupon minimum'],400);
+                }
+
+                // TODO: enforce usage_limit and usage_per_user
+
+                if ($coupon->discount_type === 'percentage') {
+                    $discount = round(min($coupon->max_discount_amount ?? PHP_INT_MAX, ($subtotal * ($coupon->discount_value/100))),2);
+                } else {
+                    $discount = round(min($coupon->max_discount_amount ?? PHP_INT_MAX, $coupon->discount_value),2);
+                }
+            }
+
+            $grand = $subtotal + $shipping + $tax - $discount;
+
+            $order = Order::create([
+                'user_id'=>$user->id,
+                'order_number'=>Str::upper(Str::random(10)),
+                'total_amount'=>$grand,
+                'subtotal'=>$subtotal,
+                'discount_amount'=>$discount,
+                'shipping_amount'=>$shipping,
+                'tax_amount'=>$tax,
+                'grand_total'=>$grand,
+                'currency'=>'INR',
+                'payment_method'=>$data['payment_method'],
+                'payment_status'=>'pending',
+                'order_status'=>'pending',
+                'shipping_address_id'=>$data['shipping_address_id'],
+                'billing_address_id'=>$data['billing_address_id'] ?? $data['shipping_address_id'],
+            ]);
+
+            foreach($cart->items as $item){
+                OrderItem::create([
+                    'order_id'=>$order->order_id,
+                    'product_id'=>$item->product_id,
+                    'variant_id'=>$item->variant_id,
+                    'product_name'=>$item->product->name,
+                    'sku'=>$item->variant?->sku,
+                    'qty'=>$item->qty,
+                    'unit_price'=>$item->price_at_add,
+                    'total_price'=>$item->price_at_add * $item->qty,
+                    'item_attributes'=>$item->attributes_json,
+                ]);
+                // inventory decrement
+                if ($item->variant_id) {
+                    $variant = \App\Models\ProductVariant::find($item->variant_id);
+                    if ($variant) {
+                        $variant->decrement('stock', $item->qty);
+                        \App\Models\InventoryTransaction::create([
+                            'product_id'=>$item->product_id,
+                            'variant_id'=>$item->variant_id,
+                            'change_qty'=> -1 * $item->qty,
+                            'reason'=>'order',
+                            'related_id'=>$order->order_id,
+                        ]);
+                    }
+                } else {
+                    // decrement base product inventory via inventory_transactions with null variant
+                    \App\Models\InventoryTransaction::create([
+                        'product_id'=>$item->product_id,
+                        'variant_id'=>null,
+                        'change_qty'=> -1 * $item->qty,
+                        'reason'=>'order',
+                        'related_id'=>$order->order_id,
+                    ]);
+                }
+            }
+
+            // Create a payment stub
+            $payment = Payment::create([
+                'order_id'=>$order->order_id,
+                'user_id'=>$user->id,
+                'payment_gateway'=>null,
+                'gateway_payment_id'=>null,
+                'amount'=>$order->grand_total,
+                'currency'=>'INR',
+                'status'=>'initiated',
+                'is_captured'=>false,
+            ]);
+
+            // record coupon redemption
+            if (!empty($coupon)) {
+                CouponRedemption::create([
+                    'coupon_id'=>$coupon->coupon_id,
+                    'order_id'=>$order->order_id,
+                    'user_id'=>$user->id,
+                    'redeemed_at'=>now()
+                ]);
+            }
+
+            // Clear cart
+            $cart->items()->delete();
+
+            return response()->json(['order'=>$order,'payment'=>$payment],201);
+        });
+    }
+}

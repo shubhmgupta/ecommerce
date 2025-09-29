@@ -1,0 +1,4 @@
+/* Minimal helpers retained; most styling uses Tailwind */
+.app-main { padding: 1rem 0 }
+.form-card { max-width: 480px; margin: 1rem auto }
+

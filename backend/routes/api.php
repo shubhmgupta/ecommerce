@@ -1,0 +1,111 @@
+<?php
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register API routes for your application. These
+| routes are loaded by the RouteServiceProvider within a group which
+| is assigned the "api" middleware group. Enjoy building your API!
+|
+*/
+
+Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+    return $request->user();
+});
+
+use App\Http\Controllers\API\AuthController;
+use App\Http\Controllers\API\ProductController;
+use App\Http\Controllers\API\CategoryController;
+use App\Http\Controllers\API\CartController;
+use App\Http\Controllers\API\CheckoutController;
+use App\Http\Controllers\API\AddressController;
+use App\Http\Controllers\API\Admin\ProductAdminController;
+use App\Http\Controllers\API\Admin\CategoryAdminController;
+use App\Http\Controllers\API\Admin\AttributeDefinitionAdminController;
+use App\Http\Controllers\API\Admin\AttributeValueAdminController;
+use App\Http\Controllers\API\Admin\ProductAttributeAdminController;
+use App\Http\Controllers\API\PaymentController;
+
+Route::post('register',[AuthController::class,'register']);
+Route::post('login',[AuthController::class,'login']);
+
+Route::get('products',[ProductController::class,'index']);
+Route::get('products/{id}',[ProductController::class,'show']);
+
+Route::get('categories',[CategoryController::class,'index']);
+
+// User routes
+Route::get('cart',[CartController::class,'getCart']);
+Route::post('cart/items',[CartController::class,'addItem']);
+Route::put('cart/items/{id}',[CartController::class,'updateItem']);
+Route::delete('cart/items/{id}',[CartController::class,'removeItem']);
+
+// payments (public list)
+Route::get('payments',[PaymentController::class,'index']);
+Route::get('payments/{id}',[PaymentController::class,'show']);
+
+// public tracking endpoints
+Route::get('tracking/number/{tracking_number}',[\App\Http\Controllers\API\TrackingController::class,'byTrackingNumber']);
+Route::get('tracking/{shipment}',[\App\Http\Controllers\API\TrackingController::class,'statusById']);
+
+Route::middleware('auth:sanctum')->group(function(){
+    Route::post('checkout',[CheckoutController::class,'checkout']);
+    Route::get('addresses',[AddressController::class,'index']);
+    Route::post('addresses',[AddressController::class,'store']);
+    Route::put('addresses/{id}',[AddressController::class,'update']);
+    Route::delete('addresses/{id}',[AddressController::class,'destroy']);
+    // user's payments
+    Route::get('my/payments',[PaymentController::class,'index']);
+    Route::get('my/payments/{id}',[PaymentController::class,'show']);
+});
+
+// Admin routes
+Route::middleware(['auth:sanctum','is_admin'])->prefix('admin')->group(function(){
+    Route::apiResource('categories',CategoryAdminController::class);
+    Route::apiResource('products',ProductAdminController::class);
+    Route::post('products/full',[\App\Http\Controllers\API\Admin\ProductAdminController::class,'storeFull']);
+        Route::put('products/{product}/full',[\App\Http\Controllers\API\Admin\ProductAdminController::class,'updateFull']);
+    Route::apiResource('attributes',AttributeDefinitionAdminController::class);
+    Route::apiResource('attribute-values',AttributeValueAdminController::class);
+    Route::apiResource('coupons',\App\Http\Controllers\API\Admin\CouponAdminController::class);
+    Route::get('products/{product}/attributes',[ProductAttributeAdminController::class,'index']);
+    Route::post('products/{product}/attributes',[ProductAttributeAdminController::class,'store']);
+    Route::delete('products/{product}/attributes/{attribute}',[ProductAttributeAdminController::class,'destroy']);
+    Route::post('products/{product}/variants',[ProductAdminController::class,'addVariant']);
+    Route::delete('products/{product}/variants/{variant}',[ProductAdminController::class,'deleteVariant']);
+    Route::post('products/{product}/images',[ProductAdminController::class,'addImage']);
+    // Orders admin
+    Route::get('orders',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'index']);
+    Route::get('orders/{order}',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'show']);
+    Route::put('orders/{order}',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'update']);
+    // payments admin
+    Route::get('payments',[PaymentController::class,'adminIndex']);
+    Route::put('payments/{id}',[PaymentController::class,'update']);
+    // shipments admin
+    Route::get('shipments',[\App\Http\Controllers\API\ShipmentController::class,'index']);
+    Route::post('shipments',[\App\Http\Controllers\API\ShipmentController::class,'store']);
+    Route::get('shipments/{shipment}',[\App\Http\Controllers\API\ShipmentController::class,'show']);
+    Route::put('shipments/{shipment}',[\App\Http\Controllers\API\ShipmentController::class,'update']);
+    // shipment events
+    Route::get('shipments/{shipment}/events',[\App\Http\Controllers\API\ShipmentEventController::class,'index']);
+    Route::post('shipments/{shipment}/events',[\App\Http\Controllers\API\ShipmentEventController::class,'store']);
+    // Variant attribute management
+    Route::get('products/{product}/variants/{variant}/attributes',[\App\Http\Controllers\API\Admin\VariantAttributeAdminController::class,'index']);
+    Route::post('products/{product}/variants/{variant}/attributes',[\App\Http\Controllers\API\Admin\VariantAttributeAdminController::class,'store']);
+    Route::delete('products/{product}/variants/{variant}/attributes/{attribute}',[\App\Http\Controllers\API\Admin\VariantAttributeAdminController::class,'destroy']);
+    // Webhook events admin
+    Route::get('webhook-events', [\App\Http\Controllers\API\Admin\WebhookEventAdminController::class, 'index']);
+    Route::get('webhook-events/{id}', [\App\Http\Controllers\API\Admin\WebhookEventAdminController::class, 'show']);
+    Route::post('webhook-events/{id}/replay', [\App\Http\Controllers\API\Admin\WebhookEventAdminController::class, 'replay']);
+});
+
+// Public coupon check
+Route::get('coupons/{code}',[\App\Http\Controllers\API\Admin\CouponAdminController::class,'show']);
+
+// Payment gateway webhooks (public endpoints)
+Route::post('webhooks/payments/{gateway}', [\App\Http\Controllers\API\PaymentWebhookController::class, 'handle']);
