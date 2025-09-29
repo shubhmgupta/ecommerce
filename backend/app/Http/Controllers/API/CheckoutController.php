@@ -42,22 +42,21 @@ class CheckoutController extends Controller
 
             // apply coupon if provided
             if (!empty($data['coupon_code'])) {
-                $coupon = Coupon::where('code',$data['coupon_code'])->where('is_active',true)->first();
+                // Lock the coupon row to avoid race conditions where multiple checkouts
+                // could read remainingUses concurrently and both pass. lockForUpdate
+                // requires being inside a DB transaction (we are) and will serialize
+                // other transactions that also lock the same row.
+                $coupon = Coupon::where('code',$data['coupon_code'])->where('is_active',true)->lockForUpdate()->first();
                 if (!$coupon) {
-                    return response()->json(['message'=>'Invalid coupon'],400);
-                }
-                $now = now();
-                if ($coupon->valid_from && $now->lt($coupon->valid_from)) {
-                    return response()->json(['message'=>'Coupon not yet valid'],400);
-                }
-                if ($coupon->valid_to && $now->gt($coupon->valid_to)) {
-                    return response()->json(['message'=>'Coupon expired'],400);
-                }
-                if ($coupon->min_order_amount && $subtotal < $coupon->min_order_amount) {
-                    return response()->json(['message'=>'Order does not meet coupon minimum'],400);
+                    return response()->json(['message'=>'Coupon not found'],404);
                 }
 
-                // TODO: enforce usage_limit and usage_per_user
+                // Validate coupon in order: timeframe, active, min order, global usage, per-user usage
+                $validation = $coupon->canBeUsedBy($user, $subtotal);
+                if (!$validation['ok']) {
+                    // Return a structured error so client can show friendly message
+                    return response()->json(['message'=>$validation['message'] ?? 'Coupon not usable','validation'=>$validation,'code'=>$validation['code'] ?? null],400);
+                }
 
                 if ($coupon->discount_type === 'percentage') {
                     $discount = round(min($coupon->max_discount_amount ?? PHP_INT_MAX, ($subtotal * ($coupon->discount_value/100))),2);
@@ -69,7 +68,12 @@ class CheckoutController extends Controller
             // compute total tax by summing per-item tax (variant-level overrides product-level)
             $tax = 0;
             foreach($cart->items as $item){
-                $rate = $item->variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
+                // ensure we prefer the authoritative variant tax_rate if available
+                $variant = null;
+                if (!empty($item->variant_id)) {
+                    $variant = $item->variant ?? \App\Models\ProductVariant::find($item->variant_id);
+                }
+                $rate = $variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
                 $itemTax = round(($item->price_at_add * $item->qty) * ($rate/100), 2);
                 $tax += $itemTax;
             }
@@ -95,7 +99,12 @@ class CheckoutController extends Controller
 
             // create order items and persist per-item tax details
             foreach($cart->items as $item){
-                $rate = $item->variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
+                // reload variant if necessary to get reliable tax_rate
+                $variant = null;
+                if (!empty($item->variant_id)) {
+                    $variant = $item->variant ?? \App\Models\ProductVariant::find($item->variant_id);
+                }
+                $rate = $variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
                 $itemTax = round(($item->price_at_add * $item->qty) * ($rate/100), 2);
 
                 OrderItem::create([
@@ -103,7 +112,7 @@ class CheckoutController extends Controller
                     'product_id'=>$item->product_id,
                     'variant_id'=>$item->variant_id,
                     'product_name'=>$item->product->name,
-                    'sku'=>$item->variant?->sku,
+                    'sku'=>$variant?->sku ?? $item->variant?->sku ?? null,
                     'qty'=>$item->qty,
                     'unit_price'=>$item->price_at_add,
                     'total_price'=>$item->price_at_add * $item->qty,
@@ -148,8 +157,19 @@ class CheckoutController extends Controller
                 'is_captured'=>false,
             ]);
 
-            // record coupon redemption
+            // record coupon redemption (re-check limits under the same DB transaction and lock)
             if (!empty($coupon)) {
+                // re-check remaining uses in case another transaction consumed the last use
+                $remaining = $coupon->remainingUses();
+                if (!is_null($remaining) && $remaining <= 0) {
+                    // roll back by throwing an exception that will be converted to a 400
+                    return response()->json(['message'=>'Coupon usage limit reached during checkout, please try again'],400);
+                }
+                $remainingUser = $coupon->remainingUsesForUser($user->id);
+                if (!is_null($remainingUser) && $remainingUser <= 0) {
+                    return response()->json(['message'=>'You have already used this coupon the maximum allowed times'],400);
+                }
+
                 CouponRedemption::create([
                     'coupon_id'=>$coupon->coupon_id,
                     'order_id'=>$order->order_id,

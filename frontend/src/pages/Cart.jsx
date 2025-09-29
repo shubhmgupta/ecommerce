@@ -428,18 +428,135 @@ export default function Cart() {
     }
   }, [])
 
+  // Load any persisted applied coupon and revalidate it against the server
+  useEffect(() => {
+    let mounted = true
+    ;(async () => {
+      try {
+        const raw = localStorage.getItem('applied_coupon_v1')
+        if (!raw) return
+        const parsed = JSON.parse(raw)
+        if (!parsed || !parsed.code) return
+        // show persisted preview immediately while we revalidate
+        setAppliedCoupon(parsed)
+
+        // revalidate with server using current subtotal so per-user and min-order checks are enforced
+        try {
+          const normalized = await api.applyCoupon(parsed.code, cart.cart_id, subtotal)
+          if (!mounted) return
+          setAppliedCoupon(normalized)
+          try { localStorage.setItem('applied_coupon_v1', JSON.stringify(normalized)) } catch (e) {}
+        } catch (e) {
+          // server rejected the stored coupon (already used, expired, min order not met, etc.)
+          try { localStorage.removeItem('applied_coupon_v1') } catch (ee) {}
+          if (!mounted) return
+          setAppliedCoupon(null)
+          const msg = (e && e.data && (e.data.message || e.data.validation?.message || e.data.validation_message)) ? (e.data.message || e.data.validation?.message || e.data.validation_message) : (e && e.message) ? e.message : 'Stored coupon is no longer valid'
+          setCouponError(msg)
+          toast.error(msg)
+        }
+      } catch (err) {
+        // ignore parse errors
+      }
+    })()
+    return () => { mounted = false }
+  }, [cart.cart_id, subtotal])
+
   const applyCoupon = async () => {
     if (!couponCode.trim()) return
     
     setCouponError('')
     setIsApplyingCoupon(true)
     try {
-  const result = await api.applyCoupon(couponCode, cart.cart_id, subtotal)
+      let result = null
+      // If logged-in, perform an explicit authenticated validate so the server
+      // gets the Authorization header and can return per-user validations.
+      const localToken = (() => { try { return localStorage.getItem('token') } catch(e){ return null } })()
+      if (localToken) {
+        try {
+          const qs = subtotal ? `?subtotal=${encodeURIComponent(subtotal)}` : ''
+          const path = `/coupons/${encodeURIComponent(couponCode)}/validate${qs}`
+          const authRes = await api.request(path, { headers: { 'Authorization': 'Bearer ' + localToken } })
+          result = (authRes && authRes.data) ? authRes.data : authRes
+          try { console.debug && console.debug('Cart.applyCoupon: auth-validate result', result) } catch(e) {}
+        } catch (authErr) {
+          const msg = (authErr && authErr.data && (authErr.data.message || authErr.data.validation?.message || authErr.data.validation_message)) ? (authErr.data.message || authErr.data.validation?.message || authErr.data.validation_message) : (authErr && authErr.message) ? authErr.message : 'Coupon cannot be applied'
+          setCouponError(msg)
+          toast.error(msg)
+          setIsApplyingCoupon(false)
+          return
+        }
+      } else {
+        result = await api.applyCoupon(couponCode, cart.cart_id, subtotal)
+        try { console.debug && console.debug('Cart.applyCoupon: result', result) } catch(e) {}
+      }
+      // If server provided validation and it failed, show message and do not apply
+      if (result && result.validation && result.validation.ok === false) {
+        const msg = result.validation_message || result.validation.message || 'Coupon cannot be applied'
+        setCouponError(msg)
+        toast.error(msg)
+        setIsApplyingCoupon(false)
+        return
+      }
+      // If server indicates the current user already used this coupon and server didn't provide a discount preview (null) or discount is 0, treat as already used and do not apply
+      if (result && result.already_used_by_user && (result.discount_amount === null || Number(result.discount_amount || 0) === 0)) {
+        const msg = result.validation_message || (result.validation && result.validation.message) || 'You have already used this coupon'
+        setCouponError(msg)
+        toast.error(msg)
+        setIsApplyingCoupon(false)
+        return
+      }
+      // server indicates the current user already used this coupon
+      if (result && result.already_used_by_user) {
+        const msg = result.validation_message || (result.validation && result.validation.message) || 'You have already used this coupon'
+        setCouponError(msg)
+        toast.error(msg)
+        setIsApplyingCoupon(false)
+        return
+      }
+      // Also respect usage_per_user_remaining when server didn't provide full validation
+      if (result && typeof result.usage_per_user_remaining !== 'undefined' && result.usage_per_user_remaining === 0) {
+        const msg = 'You have already used this coupon the maximum allowed times'
+        setCouponError(msg)
+        toast.error(msg)
+        setIsApplyingCoupon(false)
+        return
+      }
+      // Only apply coupons that have a positive discount preview from the server
+      if (result.discount_amount === null || Number(result.discount_amount || 0) <= 0) {
+        const msg = result.validation_message || (result.validation && result.validation.message) || 'Coupon not applicable'
+        setCouponError(msg)
+        toast.error(msg)
+        setIsApplyingCoupon(false)
+        return
+      }
       setAppliedCoupon(result)
+      try{ localStorage.setItem('applied_coupon_v1', JSON.stringify(result)) }catch(e){}
       refresh()
       toast.success('Coupon applied successfully!')
     } catch (error) {
-      const msg = (error && (error.data && error.data.message)) ? error.data.message : (error && error.message) ? error.message : 'Invalid coupon code'
+      // Log full error for debugging
+      console.error('applyCoupon failed', error)
+      try { console.debug && console.debug('Cart.applyCoupon: caught error', error) } catch(e) {}
+      // If server included coupon metadata (valid_from/valid_to) or validation message, show friendly message
+      let msg = (error && (error.data && (error.data.message || error.data.validation?.message || error.data.validation_message))) ? (error.data.message || error.data.validation?.message || error.data.validation_message) : (error && error.message) ? error.message : 'Invalid coupon code'
+      try {
+        const c = error && error.data && error.data.coupon
+        if (c && msg === 'Coupon not yet valid' && c.valid_from) {
+          // convert server ISO timestamp to local string
+          const dt = new Date(c.valid_from)
+          const local = isNaN(dt.getTime()) ? c.valid_from : dt.toLocaleString()
+          msg = `Coupon not yet valid — starts at ${local}`
+        }
+        if (c && msg === 'Coupon expired' && c.valid_to) {
+          const dt2 = new Date(c.valid_to)
+          const local2 = isNaN(dt2.getTime()) ? c.valid_to : dt2.toLocaleString()
+          msg = `Coupon expired on ${local2}`
+        }
+      } catch (e) {
+        // ignore
+      }
+
       setCouponError(msg)
       toast.error(msg)
     } finally {
@@ -452,6 +569,7 @@ export default function Cart() {
       await api.removeCoupon(cart.cart_id)
       setAppliedCoupon(null)
       setCouponCode('')
+      try{ localStorage.removeItem('applied_coupon_v1') }catch(e){}
       refresh()
       toast.success('Coupon removed')
     } catch (error) {

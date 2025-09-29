@@ -6,6 +6,10 @@ import Categories from './pages/Categories'
 import ProductDetail from './pages/ProductDetail'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
+import OrderConfirmation from './pages/OrderConfirmation'
+import Orders from './pages/Orders'
+import OrderDetail from './pages/OrderDetail'
+import OrderInvoice from './pages/OrderInvoice'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import AdminProducts from './pages/AdminProducts'
@@ -14,6 +18,7 @@ import AdminLayout from './pages/admin/AdminLayout'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminManageProductsCategories from './pages/admin/AdminManageProductsCategories'
 import CategoriesPage from './pages/admin/CategoriesPage'
+import CouponsPage from './pages/admin/CouponsPage'
 import Navbar from './components/Navbar'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
@@ -65,6 +70,7 @@ function InnerApp(){
               <Route path="dashboard" element={<AdminDashboard />} />
               <Route path="products" element={<AdminManageProductsCategories />} />
               <Route path="categories" element={<CategoriesPage />} />
+              <Route path="coupons" element={<CouponsPage />} />
             </Route>
           </Routes>
         </div>
@@ -85,6 +91,10 @@ function InnerApp(){
             <Route path="/products/:id" element={<ProductDetail />} />
             <Route path="/cart" element={<ErrorBoundary><Cart /></ErrorBoundary>} />
             <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
+            <Route path="/order-confirmation" element={<OrderConfirmation />} />
+            <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
+            <Route path="/orders/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
+            <Route path="/orders/:id/invoice" element={<RequireAuth><OrderInvoice /></RequireAuth>} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
           </Routes>

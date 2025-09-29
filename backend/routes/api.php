@@ -55,6 +55,9 @@ Route::get('tracking/{shipment}',[\App\Http\Controllers\API\TrackingController::
 
 Route::middleware('auth:sanctum')->group(function(){
     Route::post('checkout',[CheckoutController::class,'checkout']);
+    // user's orders
+    Route::get('orders',[\App\Http\Controllers\API\OrderController::class,'index']);
+    Route::get('orders/{id}',[\App\Http\Controllers\API\OrderController::class,'show']);
     Route::get('addresses',[AddressController::class,'index']);
     Route::post('addresses',[AddressController::class,'store']);
     Route::put('addresses/{id}',[AddressController::class,'update']);
@@ -106,6 +109,8 @@ Route::middleware(['auth:sanctum','is_admin'])->prefix('admin')->group(function(
 
 // Public coupon check
 Route::get('coupons/{code}',[\App\Http\Controllers\API\Admin\CouponAdminController::class,'show']);
+// Coupon validation (returns per-user remaining when authenticated). Accepts optional ?subtotal=.
+Route::get('coupons/{code}/validate',[\App\Http\Controllers\API\Admin\CouponAdminController::class,'validateCoupon']);
 
 // Payment gateway webhooks (public endpoints)
 Route::post('webhooks/payments/{gateway}', [\App\Http\Controllers\API\PaymentWebhookController::class, 'handle']);

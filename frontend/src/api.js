@@ -34,10 +34,18 @@ async function request(path, opts = {}) {
   const url = API_BASE + path
   opts = opts || {}
   opts.headers = opts.headers || {}
+  // Ensure backend returns JSON for API errors (avoids HTML redirect pages from auth middleware)
+  if (!opts.headers['Accept'] && !opts.headers['accept']) {
+    opts.headers['Accept'] = 'application/json'
+  }
+  const silent = Boolean(opts.silent)
+  // remove our custom flag so it doesn't get sent as a header accidentally
+  if (opts.silent) delete opts.silent
 
-  // If there's no Authorization header, ensure guest session id is sent for session-based endpoints
-  // If there's no Authorization header, try to attach saved token (persisted login)
-  if (!opts.headers['Authorization'] && !opts.headers['authorization']) {
+  // If Authorization header is missing or empty, attach saved token (persisted login) or guest session id.
+  // Some callers mistakenly set Authorization: '' which prevents us from attaching the real token; treat empty as missing.
+  const existingAuth = opts.headers['Authorization'] || opts.headers['authorization']
+  if (!existingAuth) {
     try {
       const t = localStorage.getItem('token')
       if (t) {
@@ -52,27 +60,67 @@ async function request(path, opts = {}) {
     }
   }
 
-  const res = await fetch(url, opts)
+  let res
+  try {
+    res = await fetch(url, opts)
+  } catch (e) {
+    // Network-level error (server down, CORS blocking, DNS, IPv6/IPv4 localhost mismatch, etc.)
+    try{
+      console.error('API request network error', { url, message: e && e.message, headers: opts.headers })
+    }catch(_){ }
+
+    // If the URL contains 'localhost', some environments (browser resolving to ::1) may fail while 127.0.0.1 works.
+    // Try a single retry replacing 'localhost' with '127.0.0.1' unless we've already tried.
+    try{
+      if (url.includes('localhost') && !opts._tried_ipv4) {
+        const altUrl = url.replace('localhost', '127.0.0.1')
+        try {
+          // mark tried to avoid loops
+          opts._tried_ipv4 = true
+          const altRes = await fetch(altUrl, opts)
+          const altData = await altRes.json().catch(() => null)
+          if (!altRes.ok) {
+            // if alt fails, log and throw original network error
+            console.error('API retry to 127.0.0.1 failed', { altUrl, status: altRes.status, body: altData })
+            throw { network: true, message: e && e.message }
+          }
+          res = altRes
+          // replace data for downstream handling
+          Object.defineProperty(res, '_fetched_with_alt', { value: true })
+          // continue normal processing below by falling through
+        } catch (altErr) {
+          // fallback: rethrow original network error if retry also fails
+          throw { network: true, message: e && e.message }
+        }
+      } else {
+        throw { network: true, message: e && e.message }
+      }
+    } catch (finalErr) {
+      throw finalErr
+    }
+  }
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     try{
-      // convert headers to plain object (some headers may be a Headers instance)
-      let loggedHeaders = opts.headers || {}
-      try {
-        // if it's a Headers instance, convert to plain object
-        if (typeof Headers !== 'undefined' && loggedHeaders instanceof Headers) {
-          const tmp = {}
-          for (const [k,v] of loggedHeaders.entries()) tmp[k] = v
-          loggedHeaders = tmp
+      if (!silent) {
+        // convert headers to plain object (some headers may be a Headers instance)
+        let loggedHeaders = opts.headers || {}
+        try {
+          // if it's a Headers instance, convert to plain object
+          if (typeof Headers !== 'undefined' && loggedHeaders instanceof Headers) {
+            const tmp = {}
+            for (const [k,v] of loggedHeaders.entries()) tmp[k] = v
+            loggedHeaders = tmp
+          }
+        } catch(e) {
+          // ignore
         }
-      } catch(e) {
-        // ignore
+        const errObj = { url, status: res.status, body: data, headers: loggedHeaders }
+        // Log a stringified copy so it's easy to copy/paste from console
+        console.error('API request failed', JSON.stringify(errObj, null, 2))
+        // Also keep original object for interactive inspection
+        console.error('API request failed (object)', errObj)
       }
-      const errObj = { url, status: res.status, body: data, headers: loggedHeaders }
-      // Log a stringified copy so it's easy to copy/paste from console
-      console.error('API request failed', JSON.stringify(errObj, null, 2))
-      // Also keep original object for interactive inspection
-      console.error('API request failed (object)', errObj)
     }catch(e){}
     throw { status: res.status, data }
   }
@@ -122,41 +170,172 @@ export const updateCartItem = (id, payload) => request(`/cart/items/${id}`, { me
 
 export const checkout = (payload, token) => request('/checkout', { method: 'POST', headers: {'Content-Type':'application/json', ...(token?{'Authorization':'Bearer '+token}:{})}, body: JSON.stringify(payload) })
 
+export const getUserAddresses = async () => {
+  try{
+    // try legacy /user/addresses first (older code), then fallback to /addresses which is the current route
+    try {
+      return await request('/user/addresses', { silent: true })
+    } catch (e) {
+      if (e && e.status === 404) {
+        // try the alternate route
+        return await request('/addresses', { silent: true })
+      }
+      throw e
+    }
+  }catch(e){
+    // If endpoint doesn't exist, return empty addresses rather than bubbling 404
+    if (e && e.status === 404) return []
+    // rethrow other errors (including network errors)
+    throw e
+  }
+}
+
+export const createAddress = async (payload) => {
+  return request('/addresses', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+}
+
+// Fetch orders for the current user. Try legacy /user/orders first then fallback to /orders.
+export const getOrders = async () => {
+  try{
+    try {
+      return await request('/user/orders', { silent: true })
+    } catch (e) {
+      if (e && e.status === 404) {
+        return await request('/orders', { silent: true })
+      }
+      throw e
+    }
+  }catch(e){
+    if (e && e.status === 404) return []
+    throw e
+  }
+}
+
+export const getOrder = async (id) => {
+  if (!id) throw { status: 400, data: { message: 'Missing id' } }
+  return request(`/orders/${encodeURIComponent(id)}`)
+}
+
 // Validate coupon code against backend and compute discount amount for UI preview.
 // This fetches the coupon resource from the backend, then applies the same
 // discount rules as the server to produce a `discount_amount` field using
 // the provided `subtotal` so the frontend can show an estimate.
 export const applyCoupon = async (code, cartId, subtotal = 0) => {
   if (!code) throw { status: 400, data: { message: 'Missing coupon code' } }
-  // backend exposes a public GET /coupons/{code} which returns coupon data
-  const coupon = await request(`/coupons/${encodeURIComponent(code)}`)
-  // coupon may be returned directly or wrapped in data; normalize
-  const c = (coupon && coupon.data) ? coupon.data : coupon
 
+  // Fetch the coupon resource from the backend and normalize the payload
+  // include auth token explicitly to ensure server returns per-user validation when user is logged in
+  const headers = {}
+  try {
+    const t = localStorage.getItem('token')
+    if (t) headers['Authorization'] = 'Bearer ' + t
+  } catch (e) {}
+  // Use the new authoritative validation endpoint so the server can include per-user info when Authorization present
+  const qs = subtotal ? `?subtotal=${encodeURIComponent(subtotal)}` : ''
+  const urlPath = `/coupons/${encodeURIComponent(code)}/validate${qs}`
+  try { console.debug && console.debug('applyCoupon: request', { urlPath, headers }) } catch(e) {}
+  const raw = await request(urlPath, { headers })
+  const c = (raw && raw.data) ? raw.data : raw
   if (!c) throw { status: 404, data: { message: 'Coupon not found' } }
 
-  // Basic validation mirrors server-side checks (valid_from/valid_to/min_order_amount)
+  // Small helper: robust parse -> ms (handles ISO and common MySQL DATETIME)
+  const parseToMs = (v) => {
+    if (!v && v !== 0) return NaN
+    if (typeof v === 'number') return v
+    const s = String(v).trim()
+    // 1) direct parse
+    let ms = Date.parse(s)
+    if (!isNaN(ms)) return ms
+    // 2) try replace space with T (YYYY-MM-DD HH:mm:ss -> YYYY-MM-DDTHH:mm:ss)
+    const t = s.replace(' ', 'T')
+    ms = Date.parse(t)
+    if (!isNaN(ms)) return ms
+    // 3) try append Z (assume UTC)
+    ms = Date.parse(t + 'Z')
+    return isNaN(ms) ? NaN : ms
+  }
+
+  const nowMs = Date.now()
+  const fromMs = parseToMs(c.valid_from)
+  const toMs = parseToMs(c.valid_to)
+
+  // Prefer server-provided discount_amount (authoritative preview). Fall back to client-side calc when missing.
+  let discount = null
+  if (typeof c.discount_amount !== 'undefined' && c.discount_amount !== null) {
+    discount = Number(c.discount_amount)
+  } else if (typeof c.discount_amount === 'undefined' && c.discount_type) {
+    // compute discount similar to server: percentage or flat, respecting max_discount_amount
+    if (c.discount_type === 'percentage') {
+      discount = Math.min(Number(c.max_discount_amount ?? Number.MAX_SAFE_INTEGER), (Number(subtotal || 0) * (Number(c.discount_value || 0) / 100)))
+    } else {
+      discount = Math.min(Number(c.max_discount_amount ?? Number.MAX_SAFE_INTEGER), Number(c.discount_value || 0))
+    }
+    discount = Math.round((discount + Number.EPSILON) * 100) / 100
+  }
+
+  // normalized coupon object for UI consumption
+  const normalized = {
+    ...c,
+  // keep null when no server-provided preview and client couldn't compute one
+  discount_amount: (typeof discount === 'number') ? discount : null,
+    valid_from_ms: isNaN(fromMs) ? null : fromMs,
+    valid_to_ms: isNaN(toMs) ? null : toMs,
+    valid_from_iso: isNaN(fromMs) ? null : new Date(fromMs).toISOString(),
+    valid_to_iso: isNaN(toMs) ? null : new Date(toMs).toISOString(),
+    is_active: Boolean(c.is_active),
+    min_order_amount: c.min_order_amount ? Number(c.min_order_amount) : 0,
+    is_valid_now: (isNaN(fromMs) || nowMs >= fromMs) && (isNaN(toMs) || nowMs <= toMs) && (!c.min_order_amount || Number(subtotal || 0) >= Number(c.min_order_amount)),
+    // include server-side validation payload when present (authoritative for user-specific checks)
+    validation: c.validation || null,
+    is_usable_by_user: c.validation ? Boolean(c.validation.ok) : ((isNaN(fromMs) || nowMs >= fromMs) && (isNaN(toMs) || nowMs <= toMs) && (!c.min_order_amount || Number(subtotal || 0) >= Number(c.min_order_amount)))
+  }
+
+    // whether the current authenticated user has already used this coupon (server-provided or derived)
+    normalized.already_used_by_user = false
+    try {
+      // server-provided flag (validate endpoint) is authoritative
+      if (typeof c.already_used_by_user !== 'undefined') normalized.already_used_by_user = Boolean(c.already_used_by_user)
+      if (!normalized.already_used_by_user) {
+        if (normalized.validation && normalized.validation.code === 'usage_per_user_reached') normalized.already_used_by_user = true
+        if (typeof c.usage_per_user_remaining !== 'undefined' && c.usage_per_user_remaining === 0) normalized.already_used_by_user = true
+      }
+    } catch (e) {}
+
+  // Developer-friendly, concise debug entry
+  try { console.debug && console.debug('applyCoupon: normalized', { code: normalized.code, is_valid_now: normalized.is_valid_now, nowMs, valid_from_ms: normalized.valid_from_ms, valid_to_ms: normalized.valid_to_ms, min_order_amount: normalized.min_order_amount, discount_amount: normalized.discount_amount, already_used_by_user: normalized.already_used_by_user }) } catch(e) {}
+
+  // If server validation failed or server indicates the current user already used the coupon,
+  // throw an error so callers handle it uniformly and cannot accidentally apply a 0 discount.
+  // Defensive retry: if we have a local token but server response didn't include per-user fields,
+  // re-run the validate call forcing the Authorization header to ensure token got through.
   try {
-    const now = new Date()
-    if (c.valid_from && new Date(c.valid_from) > now) throw { status: 400, data: { message: 'Coupon not yet valid' } }
-    if (c.valid_to && new Date(c.valid_to) < now) throw { status: 400, data: { message: 'Coupon expired' } }
-    if (c.min_order_amount && Number(subtotal || 0) < Number(c.min_order_amount)) throw { status: 400, data: { message: 'Order does not meet coupon minimum' } }
-  } catch (e) {
-    // rethrow structured errors
-    if (e && e.status) throw e
-    throw { status: 400, data: { message: 'Coupon validation failed' } }
+    const localToken = (() => { try { return localStorage.getItem('token') } catch (e) { return null } })()
+    if (localToken && typeof c.usage_per_user_remaining === 'undefined' && typeof c.already_used_by_user === 'undefined') {
+      // attempt a retry with explicit header
+      try {
+        const retryRaw = await request(urlPath, { headers: { 'Authorization': 'Bearer ' + localToken } })
+        const retryC = (retryRaw && retryRaw.data) ? retryRaw.data : retryRaw
+        if (retryC) {
+          if (typeof retryC.already_used_by_user !== 'undefined') normalized.already_used_by_user = Boolean(retryC.already_used_by_user)
+          if (retryC.validation && retryC.validation.ok === false) normalized.validation = retryC.validation
+          if (typeof retryC.discount_amount !== 'undefined') normalized.discount_amount = retryC.discount_amount
+        }
+      } catch (e) {
+        // ignore retry failures; proceed to normal handling
+        console.debug && console.debug('applyCoupon: retry failed', e)
+      }
+    }
+  } catch (e) {}
+  if (normalized.validation && normalized.validation.ok === false) {
+    console.error && console.error('applyCoupon: server validation failed', normalized.validation)
+    throw { status: 400, data: { message: normalized.validation_message || normalized.validation.message || 'Coupon cannot be applied', validation: normalized.validation, coupon: c } }
+  }
+  if (normalized.already_used_by_user) {
+    console.error && console.error('applyCoupon: already used by user', { code: normalized.code, already_used_by_user: normalized.already_used_by_user })
+    throw { status: 400, data: { message: normalized.validation_message || (normalized.validation && normalized.validation.message) || 'You have already used this coupon', validation: normalized.validation, coupon: c } }
   }
 
-  // compute discount similar to server: percentage or flat, respecting max_discount_amount
-  let discount = 0
-  if (c.discount_type === 'percentage') {
-    discount = Math.min(Number(c.max_discount_amount ?? Number.MAX_SAFE_INTEGER), (Number(subtotal || 0) * (Number(c.discount_value || 0) / 100)))
-  } else {
-    discount = Math.min(Number(c.max_discount_amount ?? Number.MAX_SAFE_INTEGER), Number(c.discount_value || 0))
-  }
-  discount = Math.round((discount + Number.EPSILON) * 100) / 100
-
-  return { ...c, discount_amount: discount }
+  return normalized
 }
 
 export const removeCoupon = async (cartId) => {

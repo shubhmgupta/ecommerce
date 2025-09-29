@@ -2,3 +2,33 @@
 .app-main { padding: 1rem 0 }
 .form-card { max-width: 480px; margin: 1rem auto }
 
+/* Ensure native date/time pickers remain visible and interactive.
+	 Some resets or the Tailwind forms plugin can suppress the native
+	 calendar/time icon (appearance: none). These rules force the native
+	 indicator to show and be clickable on WebKit-based browsers and others. */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+	-webkit-appearance: textfield;
+	appearance: auto;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+	display: inline-block;
+	-webkit-appearance: auto;
+	appearance: auto;
+	opacity: 1;
+	filter: none;
+	cursor: pointer;
+	color: inherit;
+}
+
+/* If some other rule is still hiding the indicator, the following
+	 stronger selector will override it. Use sparingly. */
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+	display: inline-block !important;
+	opacity: 1 !important;
+}
+
