@@ -194,6 +194,10 @@ export const createAddress = async (payload) => {
   return request('/addresses', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 }
 
+export const attachAddressToOrder = async (orderId, payload) => {
+  return request(`/orders/${encodeURIComponent(orderId)}/addresses`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+}
+
 // Fetch orders for the current user. Try legacy /user/orders first then fallback to /orders.
 export const getOrders = async () => {
   try{

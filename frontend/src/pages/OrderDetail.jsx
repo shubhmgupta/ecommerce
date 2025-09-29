@@ -31,10 +31,12 @@ export default function OrderDetail(){
 
   if (!user) return <div className="min-h-screen flex items-center justify-center">Please login</div>
 
+  const displayNumber = order ? (order.order_number || order.id) : id
+
   return (
     <div className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Breadcrumb items={[{ label: 'Home', to:'/' }, { label: 'My Orders', to:'/orders' }, { label: `Order ${id}` }]} />
+        <Breadcrumb items={[{ label: 'Home', to:'/' }, { label: 'My Orders', to:'/orders' }, { label: `Order ${displayNumber}` }]} />
 
         <div className="mt-6 bg-white rounded-xl shadow-sm p-6">
           {loading ? <div>Loading...</div> : null}
@@ -42,13 +44,17 @@ export default function OrderDetail(){
             <div>
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="text-xl font-semibold">Order #{order.id}</div>
+                  <div className="text-xl font-semibold">Order #{displayNumber}</div>
+                  {order && order.order_number ? <div className="text-sm text-gray-600">Internal ID: {order.id}</div> : null}
                   <div className="text-sm text-gray-600">Placed: {order.created_at}</div>
                 </div>
                 <div className="text-right">
                   <div className="text-sm font-semibold">₹{Number(order.total||0).toLocaleString()}</div>
                   {order.status === 'delivered' || order.status === 'Delivered' ? (
-                    <a href={`/orders/${order.id}/invoice`} target="_blank" rel="noopener" className="inline-block mt-2 px-3 py-2 bg-indigo-600 text-white rounded">Download invoice</a>
+                    <div className="inline-flex gap-2 mt-2">
+                      <a href={`/orders/${order.id}/invoice`} target="_blank" rel="noopener" className="inline-block px-3 py-2 bg-indigo-600 text-white rounded">Download invoice</a>
+                      <a href={`/orders/${order.id}/invoice?detailed=1`} target="_blank" rel="noopener" className="inline-block px-3 py-2 bg-gray-800 text-white rounded">Download detailed invoice</a>
+                    </div>
                   ) : null}
                 </div>
               </div>

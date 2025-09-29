@@ -65,26 +65,17 @@ export default function Checkout(){
 
     const entriesFromAttributesJson = () => {
       if (item.attributes_json && Object.keys(item.attributes_json || {}).length) return Object.entries(item.attributes_json)
-      if (item.item_attributes && Object.keys(item.item_attributes || {}).length) return Object.entries(item.item_attributes)
       return null
     }
 
-        // If the server sent a coupon validation error, surface it
-        if (e && e.status === 400 && e.data && (e.data.validation || e.data.validation_message || e.data.message)) {
-          const msg = e.data.validation_message || (e.data.validation && e.data.validation.message) || e.data.message || 'Coupon not usable'
-          toast.error(msg)
-          // If coupon was invalid for user (already used), clear saved coupon
-          if (e.data.validation && e.data.validation.code === 'usage_per_user_reached') {
-            try{ localStorage.removeItem('applied_coupon_v1') }catch(_){ }
-          }
-        } else if (e && e.status === 422 && e.data && e.data.errors) {
+    const entriesFromVariant = () => {
       const v = item.variant || item.product_variant || null
       let raw = v && v.attributes ? v.attributes : null
 
       if ((!raw || (Array.isArray(raw) && raw.length === 0)) && (item.product || item.product_data)) {
         const prod = item.product || item.product_data
         if (prod && Array.isArray(prod.variants) && v && (v.variant_id || v.id)) {
-          const found = prod.variants.find(x => (x.variant_id ?? x.id ?? x.id) == (v.variant_id ?? v.id ?? v.variant_id))
+          const found = prod.variants.find(x => (x.variant_id ?? x.id ?? x.variantId) == (v.variant_id ?? v.id ?? v.variant_id))
           if (found && found.attributes) raw = found.attributes
           else if (found && found.attributes_json) raw = found.attributes_json
         }

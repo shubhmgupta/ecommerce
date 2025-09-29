@@ -58,6 +58,7 @@ Route::middleware('auth:sanctum')->group(function(){
     // user's orders
     Route::get('orders',[\App\Http\Controllers\API\OrderController::class,'index']);
     Route::get('orders/{id}',[\App\Http\Controllers\API\OrderController::class,'show']);
+    Route::put('orders/{id}/addresses',[\App\Http\Controllers\API\OrderController::class,'updateAddresses']);
     Route::get('addresses',[AddressController::class,'index']);
     Route::post('addresses',[AddressController::class,'store']);
     Route::put('addresses/{id}',[AddressController::class,'update']);
