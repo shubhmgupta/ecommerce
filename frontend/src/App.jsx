@@ -17,6 +17,7 @@ import CategoriesPage from './pages/admin/CategoriesPage'
 import Navbar from './components/Navbar'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
+import ErrorBoundary from './components/common/ErrorBoundary'
 
 function App() {
   return (
@@ -82,7 +83,7 @@ function InnerApp(){
             <Route path="/" element={<Products />} />
             <Route path="/categories" element={<Categories />} />
             <Route path="/products/:id" element={<ProductDetail />} />
-            <Route path="/cart" element={<Cart />} />
+            <Route path="/cart" element={<ErrorBoundary><Cart /></ErrorBoundary>} />
             <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />

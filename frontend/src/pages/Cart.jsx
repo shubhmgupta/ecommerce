@@ -57,7 +57,24 @@ export default function Cart() {
     return Array.from(groups.values())
   })()
 
-  // Build per-product tax lines for transparency in order summary
+    // Helper: get product title/slug (used by render and tax lines)
+    const getProductTitle = (item) => {
+      try {
+        const prod = item.product || item.product_data || null
+        if (prod) return prod.name || prod.title || prod.product_name || prod.product_title || prod.slug || prod.handle || item.product_name
+        return item.product_name || item.name || item.product_title || ''
+      } catch (e) { return item.product_name || '' }
+    }
+
+    const getProductSlug = (item) => {
+      try {
+        const prod = item.product || item.product_data || null
+        if (prod) return prod.slug || prod.handle || item.product_slug || prod.product_slug || prod.url || prod.path || item.product_id
+        return item.product_slug || item.product_id
+      } catch (e) { return item.product_slug || item.product_id }
+    }
+
+    // Build per-product tax lines for transparency in order summary
   const productTaxLines = groupedItems.map(g => {
     const item = g.items[0]
     const qty = Number(g.qty || 0)
@@ -71,6 +88,7 @@ export default function Cart() {
     }catch(e){}
     return { key: g.key, label, qty, rate, amt }
   })
+
 
   const removeItem = async (id) => {
     setRemovingItems(prev => new Set(prev).add(String(id)))
@@ -319,21 +337,6 @@ export default function Cart() {
     return parts.length ? parts.join(' | ') : null
   }
 
-  const getProductTitle = (item) => {
-    try {
-      const prod = item.product || item.product_data || null
-      if (prod) return prod.name || prod.title || prod.product_name || prod.product_title || prod.slug || prod.handle || item.product_name
-      return item.product_name || item.name || item.product_title || ''
-    } catch (e) { return item.product_name || '' }
-  }
-
-  const getProductSlug = (item) => {
-    try {
-      const prod = item.product || item.product_data || null
-      if (prod) return prod.slug || prod.handle || item.product_slug || prod.product_slug || prod.url || prod.path || item.product_id
-      return item.product_slug || item.product_id
-    } catch (e) { return item.product_slug || item.product_id }
-  }
 
   useEffect(() => {
     let mounted = true
