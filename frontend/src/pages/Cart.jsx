@@ -2,7 +2,7 @@ import { useCart } from '../context/CartContext'
 import * as api from '../api'
 import { Link } from 'react-router-dom'
 import Breadcrumb from '../components/Breadcrumb'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Trash2, Plus, Minus, Truck, Shield, RotateCcw, Phone, Tag, ArrowLeft, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
 
@@ -10,6 +10,8 @@ export default function Cart() {
   const { cart, refresh, setCart } = useCart()
   const [qtyUpdatingItems, setQtyUpdatingItems] = useState(new Set())
   const [removingItems, setRemovingItems] = useState(new Set())
+  // Timers for delayed spinners to avoid brief flicker for fast requests
+  const spinnerTimersRef = useRef(new Map())
   const [couponCode, setCouponCode] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState(null)
   const [couponError, setCouponError] = useState('')
@@ -52,7 +54,13 @@ export default function Cart() {
       return { ...(prev||{}), items }
     })
 
-    setQtyUpdatingItems(prev => new Set(prev).add(id))
+  // only show the spinner after a longer delay so optimistic updates don't immediately show a loader
+  const spinnerDelay = 800 // ms
+    const timer = setTimeout(() => {
+      setQtyUpdatingItems(prev => new Set(prev).add(id))
+    }, spinnerDelay)
+    spinnerTimersRef.current.set(id, timer)
+
     try {
       const storedToken = (() => { try { return localStorage.getItem('token') } catch(e){ return null } })()
       if (storedToken) {
@@ -74,6 +82,13 @@ export default function Cart() {
       console.error('updateQuantity failed', e)
       toast.error('Failed to update quantity')
     } finally {
+      // clear any pending spinner timer
+      const t = spinnerTimersRef.current.get(id)
+      if (t) {
+        clearTimeout(t)
+        spinnerTimersRef.current.delete(id)
+      }
+      // ensure item is removed from the updating set
       setQtyUpdatingItems(prev => {
         const newSet = new Set(prev)
         newSet.delete(id)
@@ -226,6 +241,18 @@ export default function Cart() {
     fetchMissingVariants()
     return () => { mounted = false }
   }, [cart.items, setCart])
+
+  // cleanup any pending spinner timers when component unmounts
+  useEffect(() => {
+    return () => {
+      try {
+        for (const t of spinnerTimersRef.current.values()) {
+          clearTimeout(t)
+        }
+        spinnerTimersRef.current.clear()
+      } catch (e) {}
+    }
+  }, [])
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return
@@ -418,18 +445,20 @@ export default function Cart() {
                         </div>
 
                         {/* Remove Button - Desktop */}
-                        <button
-                          onClick={() => removeItem(item.cart_item_id)}
-                          disabled={removingItems.has(item.cart_item_id)}
-                          className="inline-flex items-center text-red-600 hover:text-red-700 text-sm font-medium disabled:opacity-50"
-                        >
-                          {removingItems.has(item.cart_item_id) ? (
-                            <Loader size={16} className="mr-1 animate-spin" />
-                          ) : (
-                            <Trash2 size={16} className="mr-1" />
-                          )}
-                          {removingItems.has(item.cart_item_id) ? 'Removing...' : 'Remove'}
-                        </button>
+                         <button
+                           onClick={() => removeItem(item.cart_item_id)}
+                           disabled={removingItems.has(item.cart_item_id)}
+                           title="Remove item"
+                           aria-busy={removingItems.has(item.cart_item_id)}
+                           className="inline-flex items-center px-3 py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                         >
+                           {removingItems.has(item.cart_item_id) ? (
+                             <Loader size={16} className="mr-2 animate-spin" />
+                           ) : (
+                             <Trash2 size={16} className="mr-2" />
+                           )}
+                           <span className="whitespace-nowrap">{removingItems.has(item.cart_item_id) ? 'Removing' : 'Remove'}</span>
+                         </button>
                       </div>
                     </div>
 
@@ -463,18 +492,20 @@ export default function Cart() {
                       </div>
 
                       {/* Remove Button - Mobile */}
-                      <button
-                        onClick={() => removeItem(item.cart_item_id)}
-                        disabled={removingItems.has(item.cart_item_id)}
-                        className="sm:hidden inline-flex items-center text-red-600 hover:text-red-700 text-sm font-medium disabled:opacity-50"
-                      >
-                        {removingItems.has(item.cart_item_id) ? (
-                          <Loader size={16} className="mr-1 animate-spin" />
-                        ) : (
-                          <Trash2 size={16} className="mr-1" />
-                        )}
-                        Remove
-                      </button>
+                        <button
+                          onClick={() => removeItem(item.cart_item_id)}
+                          disabled={removingItems.has(item.cart_item_id)}
+                          title="Remove item"
+                          aria-busy={removingItems.has(item.cart_item_id)}
+                          className="sm:hidden w-full inline-flex items-center justify-center px-3 py-3 border border-red-200 text-red-600 hover:bg-red-50 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                          {removingItems.has(item.cart_item_id) ? (
+                            <Loader size={16} className="mr-2 animate-spin" />
+                          ) : (
+                            <Trash2 size={16} className="mr-2" />
+                          )}
+                          <span className="whitespace-nowrap">Remove</span>
+                        </button>
                     </div>
                   </div>
                 </div>
