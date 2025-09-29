@@ -17,19 +17,63 @@ export default function Cart() {
   const [couponError, setCouponError] = useState('')
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
 
-  // Calculate cart totals
+  // Calculate cart totals (support per-variant tax_rate, fallback to product.tax_rate)
   const subtotal = cart.items?.reduce((sum, item) => sum + (Number(item.price_at_add || 0) * Number(item.qty || 0)), 0) || 0
   const discount = appliedCoupon?.discount_amount || 0
   const shipping = subtotal > 500 ? 0 : 50
-  const tax = subtotal * 0.18
+
+  // Build a tax breakdown by rate so we can show per-rate lines in order summary
+  const taxBreakdown = (cart.items || []).reduce((acc, item) => {
+    const qty = Number(item.qty || 0)
+    const price = Number(item.price_at_add || 0)
+    const variantTax = item.variant?.tax_rate ?? item.product?.tax_rate ?? 0
+    const rate = Number(variantTax || 0)
+    const amt = (price * qty) * (rate / 100)
+    const key = String(rate)
+    acc[key] = (acc[key] || 0) + amt
+    return acc
+  }, {})
+
+  const tax = Object.values(taxBreakdown).reduce((s, v) => s + v, 0)
   const total = subtotal - discount + shipping + tax
   const freeShippingThreshold = 500
   const progressToFreeShipping = Math.min((subtotal / freeShippingThreshold) * 100, 100)
 
   const { removeItemOptimistic } = useCart()
 
+  // Helper: group cart items by variant id when present, otherwise by product id
+  const groupedItems = (function buildGroups(){
+    const groups = new Map()
+    for (const it of (cart.items || [])){
+      const v = it.variant || it.product_variant || null
+      const vid = v ? (v.variant_id ?? v.id ?? v.variantId ?? null) : null
+      const pid = it.product_id ?? (it.product && (it.product.product_id || it.product.id))
+      const key = vid ? `v:${vid}` : `p:${pid}`
+      if (!groups.has(key)) groups.set(key, { key, items: [], qty: 0 })
+      const g = groups.get(key)
+      g.items.push(it)
+      g.qty += Number(it.qty || 0)
+    }
+    return Array.from(groups.values())
+  })()
+
+  // Build per-product tax lines for transparency in order summary
+  const productTaxLines = groupedItems.map(g => {
+    const item = g.items[0]
+    const qty = Number(g.qty || 0)
+    const rate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? 0)
+    const amt = (Number(item.price_at_add || 0) * qty) * (rate / 100)
+    // include variant label when available
+    let label = getProductTitle(item)
+    try{
+      const variantLabel = (item.variant && (item.variant.title || item.variant.name || item.variant.label || item.variant.variant_name))
+      if (variantLabel) label = `${label} — ${variantLabel}`
+    }catch(e){}
+    return { key: g.key, label, qty, rate, amt }
+  })
+
   const removeItem = async (id) => {
-    setRemovingItems(prev => new Set(prev).add(id))
+    setRemovingItems(prev => new Set(prev).add(String(id)))
     try {
       await removeItemOptimistic(id)
       await refresh()
@@ -39,7 +83,49 @@ export default function Cart() {
     } finally {
       setRemovingItems(prev => {
         const newSet = new Set(prev)
-        newSet.delete(id)
+        newSet.delete(String(id))
+        return newSet
+      })
+    }
+  }
+
+  // Remove a grouped entry: remove all underlying cart_item ids
+  const removeGroup = async (group) => {
+    const ids = (group.items || []).map(i => i.cart_item_id)
+    // mark group as removing
+    setRemovingItems(prev => {
+      const s = new Set(prev)
+      s.add(group.key)
+      return s
+    })
+    try {
+      // Optimistically remove all underlying items locally
+      setCart(prev => {
+        if (!prev || !prev.items) return prev
+        const remaining = (prev.items || []).filter(i => !ids.includes(i.cart_item_id))
+        return { ...(prev||{}), items: remaining }
+      })
+      // Send removals to backend for authenticated users, or update guest storage
+      const storedToken = (() => { try { return localStorage.getItem('token') } catch(e){ return null } })()
+      if (storedToken) {
+        await Promise.all(ids.map(id => api.removeCartItem(id).catch(()=>{})))
+      } else {
+        try{
+          const raw = localStorage.getItem('guest_cart_v1')
+          const parsed = raw ? JSON.parse(raw) : { items: [] }
+          parsed.items = (parsed.items || []).filter(i => !ids.includes(i.cart_item_id))
+          localStorage.setItem('guest_cart_v1', JSON.stringify(parsed))
+        }catch(e){ console.error('guest remove group failed', e) }
+      }
+      await refresh()
+      toast.success('Items removed from cart')
+    } catch (e) {
+      console.error('removeGroup failed', e)
+      toast.error('Failed to remove items')
+    } finally {
+      setRemovingItems(prev => {
+        const newSet = new Set(prev)
+        newSet.delete(group.key)
         return newSet
       })
     }
@@ -94,6 +180,67 @@ export default function Cart() {
         newSet.delete(id)
         return newSet
       })
+    }
+  }
+
+  // Update a grouped entry quantity: set first underlying cart_item to newQty and remove others
+  const updateGroupQuantity = async (group, newQty) => {
+    if (newQty < 1) return
+    const ids = (group.items || []).map(i => i.cart_item_id)
+    const firstId = ids[0]
+    // optimistic UI update
+    const prevCart = cart
+    setCart(prev => {
+      if (!prev || !prev.items) return prev
+      const items = (prev.items || []).map(i => {
+        // for items in this group, collapse to a single entry on UI: we'll keep firstId with newQty
+        if (ids.includes(i.cart_item_id)) {
+          if (i.cart_item_id === firstId) return { ...i, qty: newQty }
+          return null
+        }
+        return i
+      }).filter(Boolean)
+      return { ...(prev||{}), items }
+    })
+
+    // show spinner for group
+    const spinnerDelay = 800
+    const timer = setTimeout(() => {
+      setQtyUpdatingItems(prev => new Set(prev).add(group.key))
+    }, spinnerDelay)
+    spinnerTimersRef.current.set(group.key, timer)
+
+    try {
+      const storedToken = (() => { try { return localStorage.getItem('token') } catch(e){ return null } })()
+      if (storedToken) {
+        // Update first item to newQty
+        await api.updateCartItem(firstId, { qty: newQty })
+        // Remove other underlying items
+        if (ids.length > 1) {
+          await Promise.all(ids.slice(1).map(id => api.removeCartItem(id).catch(()=>{})))
+        }
+      } else {
+        try{
+          const raw = localStorage.getItem('guest_cart_v1')
+          const parsed = raw ? JSON.parse(raw) : { items: [] }
+          // keep first item with newQty, remove others
+          parsed.items = (parsed.items || []).map(i => {
+            if (i.cart_item_id === firstId) return { ...i, qty: newQty }
+            if (ids.includes(i.cart_item_id)) return null
+            return i
+          }).filter(Boolean)
+          localStorage.setItem('guest_cart_v1', JSON.stringify(parsed))
+        }catch(e){ console.error('guest update group failed', e) }
+      }
+      await refresh()
+    } catch (e) {
+      console.error('updateGroupQuantity failed', e)
+      setCart(prevCart)
+      toast.error('Failed to update quantity')
+    } finally {
+      const t = spinnerTimersRef.current.get(group.key)
+      if (t) { clearTimeout(t); spinnerTimersRef.current.delete(group.key) }
+      setQtyUpdatingItems(prev => { const s = new Set(prev); s.delete(group.key); return s })
     }
   }
 
@@ -360,9 +507,13 @@ export default function Cart() {
 
             {/* Cart Items List */}
             <div className="space-y-4">
-              {cart.items.map(item => (
-                <div key={item.cart_item_id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                  <div className="p-4 sm:p-6">
+              {groupedItems.map(group => {
+                const item = group.items[0]
+                const displayQty = group.qty
+                const key = group.key
+                return (
+                  <div key={key} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                    <div className="p-4 sm:p-6">
                     <div className="flex flex-col sm:flex-row gap-4">
                       {/* Product Image */}
                       <div className="flex-shrink-0 relative">
@@ -415,11 +566,20 @@ export default function Cart() {
                         {/* Price - Mobile */}
                         <div className="sm:hidden mb-3">
                           <div className="text-xl font-bold text-gray-900">
-                            ₹{(item.price_at_add * item.qty).toLocaleString()}
+                            ₹{(item.price_at_add * displayQty).toLocaleString()}
                           </div>
                           <div className="text-sm text-gray-600">
                             ₹{item.price_at_add.toLocaleString()} each
                           </div>
+                          {/* Per-item tax (uses variant.tax_rate when available, falls back to product.tax_rate) */}
+                          {(() => {
+                            const itemRate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? 0)
+                            const itemTaxAmount = ((Number(item.price_at_add || 0) * Number(displayQty || 0)) * (itemRate / 100))
+                            if (itemRate <= 0) return null
+                            return (
+                              <div className="text-sm text-gray-600 mt-1">Tax: ₹{itemTaxAmount.toFixed(2)} ({itemRate}%)</div>
+                            )
+                          })()}
                         </div>
 
                         {/* Stock Status */}
@@ -435,29 +595,38 @@ export default function Cart() {
 
                       {/* Price & Actions - Desktop */}
                       <div className="hidden sm:flex flex-col items-end justify-between min-w-[140px]">
-                        <div className="text-right">
+                          <div className="text-right">
                           <div className="text-xl font-bold text-gray-900 mb-1">
-                            ₹{(item.price_at_add * item.qty).toLocaleString()}
+                            ₹{(item.price_at_add * displayQty).toLocaleString()}
                           </div>
                           <div className="text-sm text-gray-600">
                             ₹{item.price_at_add.toLocaleString()} each
                           </div>
+                          {/* Per-item tax (desktop) */}
+                          {(() => {
+                            const itemRate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? 0)
+                            const itemTaxAmount = ((Number(item.price_at_add || 0) * Number(displayQty || 0)) * (itemRate / 100))
+                            if (itemRate <= 0) return null
+                            return (
+                              <div className="text-sm text-gray-600 mt-1">Tax: ₹{itemTaxAmount.toFixed(2)} ({itemRate}%)</div>
+                            )
+                          })()}
                         </div>
 
                         {/* Remove Button - Desktop */}
                          <button
-                           onClick={() => removeItem(item.cart_item_id)}
-                           disabled={removingItems.has(item.cart_item_id)}
-                           title="Remove item"
-                           aria-busy={removingItems.has(item.cart_item_id)}
+                           onClick={() => removeGroup(group)}
+                           disabled={removingItems.has(group.key)}
+                           title="Remove items"
+                           aria-busy={removingItems.has(group.key)}
                            className="inline-flex items-center px-3 py-2 border border-red-200 text-red-600 hover:bg-red-50 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                          >
-                           {removingItems.has(item.cart_item_id) ? (
+                           {removingItems.has(group.key) ? (
                              <Loader size={16} className="mr-2 animate-spin" />
                            ) : (
                              <Trash2 size={16} className="mr-2" />
                            )}
-                           <span className="whitespace-nowrap">{removingItems.has(item.cart_item_id) ? 'Removing' : 'Remove'}</span>
+                           <span className="whitespace-nowrap">{removingItems.has(group.key) ? 'Removing' : 'Remove'}</span>
                          </button>
                       </div>
                     </div>
@@ -465,26 +634,32 @@ export default function Cart() {
                     {/* Quantity Controls & Remove - Bottom Row */}
                     <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
                       {/* Quantity Controls */}
-                      <div className="flex items-center gap-3">
-                        <div className="flex items-center border border-gray-300 rounded-lg">
+                          <div className="flex items-center gap-3">
+                        <div className="flex items-center border border-gray-300 rounded-lg overflow-hidden">
                           <button
-                            onClick={() => updateQuantity(item.cart_item_id, item.qty - 1)}
-                            disabled={qtyUpdatingItems.has(item.cart_item_id) || item.qty <= 1}
-                            className="w-10 h-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            onClick={() => updateGroupQuantity(group, displayQty - 1)}
+                            disabled={qtyUpdatingItems.has(group.key) || displayQty <= 1}
+                            aria-label="Decrease quantity"
+                            title="Decrease quantity"
+                            className="w-10 h-10 flex items-center justify-center bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
                           >
                             <Minus size={16} />
                           </button>
-                          <span className="w-12 text-center font-medium text-gray-900">
-                            {qtyUpdatingItems.has(item.cart_item_id) ? (
+
+                          <span className="w-12 min-w-[48px] text-center font-medium text-gray-900">
+                            {qtyUpdatingItems.has(group.key) ? (
                               <Loader size={16} className="mx-auto animate-spin" />
                             ) : (
-                              item.qty
+                              displayQty
                             )}
                           </span>
+
                           <button
-                            onClick={() => updateQuantity(item.cart_item_id, item.qty + 1)}
-                            disabled={qtyUpdatingItems.has(item.cart_item_id) || item.stock_quantity <= item.qty}
-                            className="w-10 h-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            onClick={() => updateGroupQuantity(group, displayQty + 1)}
+                            disabled={qtyUpdatingItems.has(group.key) || item.stock_quantity <= displayQty}
+                            aria-label="Increase quantity"
+                            title="Increase quantity"
+                            className="w-10 h-10 flex items-center justify-center bg-white text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
                           >
                             <Plus size={16} />
                           </button>
@@ -493,13 +668,13 @@ export default function Cart() {
 
                       {/* Remove Button - Mobile */}
                         <button
-                          onClick={() => removeItem(item.cart_item_id)}
-                          disabled={removingItems.has(item.cart_item_id)}
-                          title="Remove item"
-                          aria-busy={removingItems.has(item.cart_item_id)}
+                          onClick={() => removeGroup(group)}
+                          disabled={removingItems.has(group.key)}
+                          title="Remove item(s)"
+                          aria-busy={removingItems.has(group.key)}
                           className="sm:hidden w-full inline-flex items-center justify-center px-3 py-3 border border-red-200 text-red-600 hover:bg-red-50 rounded-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
-                          {removingItems.has(item.cart_item_id) ? (
+                          {removingItems.has(group.key) ? (
                             <Loader size={16} className="mr-2 animate-spin" />
                           ) : (
                             <Trash2 size={16} className="mr-2" />
@@ -509,7 +684,8 @@ export default function Cart() {
                     </div>
                   </div>
                 </div>
-              ))}
+              )
+            })}
             </div>
 
             {/* Trust Badges - Mobile */}
@@ -591,10 +767,40 @@ export default function Cart() {
                   </span>
                 </div>
 
-                <div className="flex justify-between text-gray-600">
-                  <span>Tax (GST 18%)</span>
-                  <span className="font-medium">₹{tax.toFixed(2)}</span>
-                </div>
+                {productTaxLines && productTaxLines.length > 0 && (
+                  <div className="mb-2">
+                    <div className="text-sm text-gray-700 font-medium mb-1">Tax by product</div>
+                    <div className="space-y-1">
+                      {productTaxLines.map(line => (
+                        <div key={line.key} className="flex justify-between text-gray-600 text-sm">
+                          <span>{line.label} {line.qty > 1 ? `(${line.qty})` : ''}</span>
+                          <span>₹{Number(line.amt || 0).toFixed(2)} {line.rate ? `(${line.rate}%)` : ''}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {Object.keys(taxBreakdown).length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="text-sm text-gray-700 font-medium mb-1">Tax totals by rate</div>
+                    {Object.entries(taxBreakdown).map(([rate, amt]) => (
+                      <div key={rate} className="flex justify-between text-gray-600">
+                        <span>Tax ({rate}%)</span>
+                        <span className="font-medium">₹{Number(amt || 0).toFixed(2)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between text-gray-600 font-medium border-t pt-2">
+                      <span>Total Tax</span>
+                      <span>₹{tax.toFixed(2)}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex justify-between text-gray-600">
+                    <span>Tax</span>
+                    <span className="font-medium">₹{tax.toFixed(2)}</span>
+                  </div>
+                )}
 
                 <div className="border-t border-gray-200 pt-4">
                   <div className="flex justify-between text-lg font-bold text-gray-900">

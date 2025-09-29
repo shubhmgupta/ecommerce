@@ -139,6 +139,7 @@ CREATE TABLE product_variants (
     product_id INT NOT NULL,
     sku VARCHAR(100) UNIQUE NOT NULL,
     price DECIMAL(10,2) NOT NULL,
+    tax_rate DECIMAL(5,2) DEFAULT 0,
     stock INT NOT NULL DEFAULT 0,
     discount_type ENUM('percentage','flat') DEFAULT NULL,
     discount_value DECIMAL(10,2) DEFAULT NULL,
@@ -282,6 +283,8 @@ CREATE TABLE order_items (
     qty INT NOT NULL,
     unit_price DECIMAL(12,2) NOT NULL,
     total_price DECIMAL(12,2) NOT NULL,
+    tax_rate DECIMAL(5,2) DEFAULT 0,
+    tax_amount DECIMAL(12,2) DEFAULT 0,
     item_attributes JSON DEFAULT NULL, -- Store variant attributes as JSON for historical record
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (order_id) REFERENCES orders(order_id) ON DELETE CASCADE,

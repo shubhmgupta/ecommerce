@@ -43,7 +43,7 @@ export default function ProductForm({ product = null, categories = [], onSave, o
 
   const change = (k,v) => setForm(prev=>({...prev,[k]:v}))
 
-  const addVariant = () => setVariants(prev=>[...prev,{ sku: '', price: 0, stock: 0 }])
+  const addVariant = () => setVariants(prev=>[...prev,{ sku: '', price: 0, stock: 0, tax_rate: form.tax_rate || 0 }])
   // update variant with discounts and attributes
   const updateVariant = (idx, key, val) => setVariants(prev=> prev.map((v,i)=> i===idx ? {...v,[key]:val} : v))
   const removeVariant = (idx) => setVariants(prev=> prev.filter((_,i)=>i!==idx))
@@ -76,7 +76,7 @@ export default function ProductForm({ product = null, categories = [], onSave, o
       const payload = {
         product: productPayload,
         product_attributes: productAttributes,
-        variants: variants.map(v=>({ sku: v.sku, price: Number(v.price)||0, stock: Number(v.stock)||0, discount_type: v.discount_type||null, discount_value: v.discount_value||null, attributes: v.attributes||{} })),
+        variants: variants.map(v=>({ sku: v.sku, price: Number(v.price)||0, stock: Number(v.stock)||0, tax_rate: Number(v.tax_rate)||0, discount_type: v.discount_type||null, discount_value: v.discount_value||null, attributes: v.attributes||{} })),
         images: images.map(img=>({ image_url: img.image_url, is_primary: !!img.is_primary, variant_sku: img.variant_sku || null }))
       }
       let url = '/admin/products/full'
@@ -121,7 +121,7 @@ export default function ProductForm({ product = null, categories = [], onSave, o
         sku = [namePart, attrPart, padNum(next)].filter(Boolean).join('-')
       }
       next++
-      return {...v, sku}
+      return {...v, sku, tax_rate: v.tax_rate ?? form.tax_rate ?? 0}
     })
     return generated
   }
@@ -130,6 +130,7 @@ export default function ProductForm({ product = null, categories = [], onSave, o
     const withSkus = buildSkusForList(variants)
     setVariants(withSkus)
   }
+
 
   return (
     <Modal title={product ? 'Edit Product' : 'Create Product'} onClose={onCancel} isOpen={true} showFooter={false} size="full">
@@ -184,6 +185,10 @@ export default function ProductForm({ product = null, categories = [], onSave, o
                           <div className="flex flex-col">
                             <label className="text-xs text-gray-600">Stock</label>
                             <Input placeholder="Stock" type="number" value={v.stock} onChange={(e)=>updateVariant(idx,'stock',e.target.value)} className="w-full" />
+                          </div>
+                          <div className="flex flex-col">
+                            <label className="text-xs text-gray-600">Tax rate (%)</label>
+                            <Input placeholder="Tax rate" type="number" value={v.tax_rate ?? form.tax_rate ?? 0} onChange={(e)=>updateVariant(idx,'tax_rate',e.target.value)} className="w-full" />
                           </div>
                           <div className="flex flex-col">
                             <label className="text-xs text-gray-600">Discount type</label>
@@ -290,7 +295,7 @@ function generateVariantsFromAttributes(attributes, basePrice = 0, existingVaria
   return combos.map((c, idx) => {
     const attrs = Object.assign({}, ...c)
     const sku = 'VAR-' + Math.random().toString(36).substring(2,8).toUpperCase()
-    return { sku, price: basePrice, stock: 0, attributes: attrs }
+    return { sku, price: basePrice, stock: 0, attributes: attrs, tax_rate: undefined }
   })
 }
 

@@ -76,6 +76,14 @@ async function request(path, opts = {}) {
     }catch(e){}
     throw { status: res.status, data }
   }
+  // If this was a mutating request that touched categories, invalidate the categories cache
+  try {
+    const method = (opts.method || 'GET').toUpperCase()
+    if (['POST','PUT','DELETE'].includes(method) && path && path.toLowerCase().includes('/categories')) {
+      try { clearCache('categories') } catch(e) { /* ignore */ }
+    }
+  } catch(e) {}
+
   return data
 }
 

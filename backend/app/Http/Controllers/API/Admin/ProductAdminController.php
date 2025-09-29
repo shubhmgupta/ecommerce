@@ -211,7 +211,11 @@ class ProductAdminController extends Controller
                     if (is_array($discValue)) $discValue = implode(',', array_map(function($x){ return (string)$x; }, $discValue));
                     $price = $vdata['price'] ?? null; if (is_array($price)) $price = implode(',', array_map(function($x){ return (string)$x; }, $price));
                     $stock = $vdata['stock'] ?? 0; if (is_array($stock)) { $stock = (int) (reset($stock) ?? 0); }
-                    $data = [ 'sku' => $sku, 'price' => $price, 'stock' => $stock, 'discount_type' => $discType, 'discount_value' => $discValue ];
+                    // tax_rate may be provided per-variant; normalize to scalar
+                    $taxRate = $vdata['tax_rate'] ?? null;
+                    if (is_array($taxRate)) $taxRate = implode(',', array_map(function($x){ return (string)$x; }, $taxRate));
+                    if ($taxRate === null || $taxRate === '') $taxRate = 0;
+                    $data = [ 'sku' => $sku, 'price' => $price, 'stock' => $stock, 'discount_type' => $discType, 'discount_value' => $discValue, 'tax_rate' => $taxRate ];
                     try { Log::debug('[ProductAdminController@updateFull] variant sanitized', ['sku'=>$sku,'price'=>$price,'stock'=>$stock,'discount_value'=>$discValue]); } catch (\Exception $e) {}
                     if ($existing) {
                         $existing->update($data);
@@ -480,6 +484,7 @@ class ProductAdminController extends Controller
                         'stock' => $stock ?? 0,
                         'discount_type' => $discType,
                         'discount_value' => $discValue ?? null,
+                        'tax_rate' => isset($vdata['tax_rate']) ? ($vdata['tax_rate'] === '' ? 0 : $vdata['tax_rate']) : 0,
                     ]);
 
                     // attributes map: could be attribute_id => value OR attribute_name => value
@@ -610,6 +615,7 @@ class ProductAdminController extends Controller
             'stock' => 'required|integer',
             'discount_type' => 'nullable|in:percentage,flat',
             'discount_value' => 'nullable|numeric',
+            'tax_rate' => 'nullable|numeric',
         ]);
         $variant = $product->variants()->create($data);
         return response()->json($variant,201);

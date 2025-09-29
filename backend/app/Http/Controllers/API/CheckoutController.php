@@ -66,6 +66,14 @@ class CheckoutController extends Controller
                 }
             }
 
+            // compute total tax by summing per-item tax (variant-level overrides product-level)
+            $tax = 0;
+            foreach($cart->items as $item){
+                $rate = $item->variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
+                $itemTax = round(($item->price_at_add * $item->qty) * ($rate/100), 2);
+                $tax += $itemTax;
+            }
+
             $grand = $subtotal + $shipping + $tax - $discount;
 
             $order = Order::create([
@@ -85,7 +93,11 @@ class CheckoutController extends Controller
                 'billing_address_id'=>$data['billing_address_id'] ?? $data['shipping_address_id'],
             ]);
 
+            // create order items and persist per-item tax details
             foreach($cart->items as $item){
+                $rate = $item->variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
+                $itemTax = round(($item->price_at_add * $item->qty) * ($rate/100), 2);
+
                 OrderItem::create([
                     'order_id'=>$order->order_id,
                     'product_id'=>$item->product_id,
@@ -95,6 +107,8 @@ class CheckoutController extends Controller
                     'qty'=>$item->qty,
                     'unit_price'=>$item->price_at_add,
                     'total_price'=>$item->price_at_add * $item->qty,
+                    'tax_rate'=>$rate,
+                    'tax_amount'=>$itemTax,
                     'item_attributes'=>$item->attributes_json,
                 ]);
                 // inventory decrement

@@ -16,11 +16,11 @@ export default function CategoriesPage(){
   const [confirmTarget, setConfirmTarget] = useState(null)
   const [confirmLoading, setConfirmLoading] = useState(false)
 
-  const load = async ()=>{
+  const load = async (force = false) =>{
     setLoading(true)
     setError(null)
     try{
-      const r = await api.getCategories()
+      const r = await api.getCategories({ force })
       const data = (r && r.data) ? r.data : r
       setCategories(data || [])
     }catch(e){
@@ -43,7 +43,8 @@ export default function CategoriesPage(){
       }
       setShowForm(false)
       setEditing(null)
-      load()
+      // force refresh categories after create/update so cached list doesn't hide new items
+      await load(true)
     }catch(e){
       console.error(e)
       toast.error((e && e.data && e.data.message) ? e.data.message : 'Save failed')
@@ -69,7 +70,8 @@ export default function CategoriesPage(){
       toast.success('Category deleted')
       setConfirmOpen(false)
       setConfirmTarget(null)
-      await load()
+      // ensure we bypass cache and fetch latest list after deletion
+      await load(true)
     }catch(e){
       toast.error('Delete failed')
     }

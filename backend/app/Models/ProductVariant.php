@@ -10,7 +10,7 @@ class ProductVariant extends Model
     use HasFactory;
 
     protected $primaryKey = 'variant_id';
-    protected $fillable = ['product_id','sku','price','stock','discount_type','discount_value'];
+    protected $fillable = ['product_id','sku','price','stock','discount_type','discount_value','tax_rate'];
 
     public function product()
     {
