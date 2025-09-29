@@ -3,24 +3,26 @@ import * as api from '../api'
 import { Link } from 'react-router-dom'
 import Breadcrumb from '../components/Breadcrumb'
 import { useState, useEffect } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Trash2, Plus, Minus, Truck, Shield, RotateCcw, Phone, Tag, ArrowLeft, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export default function Cart() {
   const { cart, refresh, setCart } = useCart()
-  // separate sets for quantity-updates and removals so their loading states don't collide
   const [qtyUpdatingItems, setQtyUpdatingItems] = useState(new Set())
   const [removingItems, setRemovingItems] = useState(new Set())
   const [couponCode, setCouponCode] = useState('')
   const [appliedCoupon, setAppliedCoupon] = useState(null)
   const [couponError, setCouponError] = useState('')
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
 
   // Calculate cart totals
   const subtotal = cart.items?.reduce((sum, item) => sum + (Number(item.price_at_add || 0) * Number(item.qty || 0)), 0) || 0
   const discount = appliedCoupon?.discount_amount || 0
-  const shipping = subtotal > 500 ? 0 : 50 // Free shipping above ₹500
-  const tax = subtotal * 0.18 // 18% GST
+  const shipping = subtotal > 500 ? 0 : 50
+  const tax = subtotal * 0.18
   const total = subtotal - discount + shipping + tax
+  const freeShippingThreshold = 500
+  const progressToFreeShipping = Math.min((subtotal / freeShippingThreshold) * 100, 100)
 
   const { removeItemOptimistic } = useCart()
 
@@ -29,8 +31,9 @@ export default function Cart() {
     try {
       await removeItemOptimistic(id)
       await refresh()
+      toast.success('Item removed from cart')
     } catch (e) {
-      // error handled in context
+      toast.error('Failed to remove item')
     } finally {
       setRemovingItems(prev => {
         const newSet = new Set(prev)
@@ -43,24 +46,22 @@ export default function Cart() {
   const updateQuantity = async (id, newQty) => {
     if (newQty < 1) return
 
-    // optimistic UI update
     const prevCart = cart
     setCart(prev => {
       const items = (prev.items || []).map(i => i.cart_item_id === id ? { ...i, qty: newQty } : i)
       return { ...(prev||{}), items }
     })
 
-  setQtyUpdatingItems(prev => new Set(prev).add(id))
+    setQtyUpdatingItems(prev => new Set(prev).add(id))
     try {
       const storedToken = (() => { try { return localStorage.getItem('token') } catch(e){ return null } })()
-        if (storedToken) {
-          const res = await api.updateCartItem(id, { qty: newQty })
-          setCart(prev => {
-            const items = (prev.items || []).map(i => i.cart_item_id === id ? ({ ...i, qty: res.qty, price_at_add: res.price_at_add ?? i.price_at_add, stock_quantity: res.stock_quantity ?? i.stock_quantity, product_image: res.product_image ?? i.product_image }) : i)
-            return { ...(prev||{}), items }
-          })
+      if (storedToken) {
+        const res = await api.updateCartItem(id, { qty: newQty })
+        setCart(prev => {
+          const items = (prev.items || []).map(i => i.cart_item_id === id ? ({ ...i, qty: res.qty, price_at_add: res.price_at_add ?? i.price_at_add, stock_quantity: res.stock_quantity ?? i.stock_quantity, product_image: res.product_image ?? i.product_image }) : i)
+          return { ...(prev||{}), items }
+        })
       } else {
-        // guest: persist optimistic change
         try{
           const raw = localStorage.getItem('guest_cart_v1')
           const parsed = raw ? JSON.parse(raw) : { items: [] }
@@ -69,7 +70,6 @@ export default function Cart() {
         }catch(e){ console.error('guest update failed', e) }
       }
     } catch (e) {
-      // rollback to previous cart state
       setCart(prevCart)
       console.error('updateQuantity failed', e)
       toast.error('Failed to update quantity')
@@ -82,7 +82,6 @@ export default function Cart() {
     }
   }
 
-  // Resolve an image URL for a cart item: prefer item.product_image, then product.images[0].image_url, then other common fields
   const resolveImageUrl = (item) => {
     try{
       if (item.product_image) return item.product_image
@@ -99,21 +98,19 @@ export default function Cart() {
     return ''
   }
 
-  // Build a compact attribute summary for a cart item, covering multiple shapes
   const getAttributeSummary = (item) => {
     const prettyKey = (k) => {
       if (!k && k !== 0) return ''
       try{ return String(k).replace(/_/g,' ').split(/\s+/).map(w=> w ? (w.charAt(0).toUpperCase()+w.slice(1)) : '').filter(Boolean).join(' ') }catch(e){ return String(k) }
     }
 
-    // Quick path: some payloads include a human-friendly title/name on the variant
     try {
       const vQuick = item.variant || item.product_variant || null
       if (vQuick) {
         const tv = vQuick.title || vQuick.name || vQuick.variant_name || vQuick.label || vQuick.display_name || vQuick.variant_title
         if (tv && String(tv).trim()) return String(tv).trim()
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) { }
 
     const entriesFromAttributesJson = () => {
       if (item.attributes_json && Object.keys(item.attributes_json || {}).length) return Object.entries(item.attributes_json)
@@ -122,10 +119,8 @@ export default function Cart() {
 
     const entriesFromVariant = () => {
       const v = item.variant || item.product_variant || null
-      // try direct attributes on variant
       let raw = v && v.attributes ? v.attributes : null
 
-      // fallback: sometimes product payload contains full variant list with attributes
       if ((!raw || (Array.isArray(raw) && raw.length === 0)) && (item.product || item.product_data)) {
         const prod = item.product || item.product_data
         if (prod && Array.isArray(prod.variants) && v && (v.variant_id || v.id)) {
@@ -135,7 +130,6 @@ export default function Cart() {
         }
       }
 
-      // fallback: attributes stored directly on item under common keys
       if (!raw) {
         if (item.attributes && Object.keys(item.attributes || {}).length) raw = item.attributes
         else if (item.attribute_values && Object.keys(item.attribute_values || {}).length) raw = item.attribute_values
@@ -154,7 +148,6 @@ export default function Cart() {
       return null
     }
 
-    // Try multiple sources in order of preference
     const rawEntries = entriesFromAttributesJson() || entriesFromVariant() || null
     if (!rawEntries || !rawEntries.length) return null
     const parts = rawEntries.map(([k,v]) => {
@@ -164,7 +157,6 @@ export default function Cart() {
     return parts.length ? parts.join(' | ') : null
   }
 
-  // Get product title from available payload shapes
   const getProductTitle = (item) => {
     try {
       const prod = item.product || item.product_data || null
@@ -173,7 +165,6 @@ export default function Cart() {
     } catch (e) { return item.product_name || '' }
   }
 
-  // Get product slug for linking (prefer slug fields)
   const getProductSlug = (item) => {
     try {
       const prod = item.product || item.product_data || null
@@ -182,12 +173,6 @@ export default function Cart() {
     } catch (e) { return item.product_slug || item.product_id }
   }
 
-  // Build debug entries for UI + console logging
-  
-
-  // If a cart item only contains a variant id but not full variant attributes/title,
-  // fetch the product detail (which usually contains the variant list), find the
-  // matching variant and merge it into the cart item so labels and debug info show up.
   useEffect(() => {
     let mounted = true
     const productCache = new Map()
@@ -197,7 +182,6 @@ export default function Cart() {
       if (!v) return false
       const vid = v.variant_id ?? v.id ?? v.variantId ?? null
       if (!vid) return false
-      // if getAttributeSummary already returns something, skip
       if (getAttributeSummary(item)) return false
       return true
     }
@@ -224,18 +208,15 @@ export default function Cart() {
           const found = Array.isArray(prod.variants) ? prod.variants.find(x => (x.variant_id ?? x.id ?? x.variantId) == vid) : null
           if (!found) continue
 
-          // merge found variant and product into cart item
           setCart(prev => {
             if (!prev || !prev.items) return prev
             const items = (prev.items || []).map(it => {
               if (it.cart_item_id !== item.cart_item_id) return it
-              // merge without losing existing keys
               return { ...it, variant: { ...(it.variant||{}), ...(found || {}) }, product: (it.product || prod) }
             })
             return { ...(prev||{}), items }
           })
         } catch (e) {
-          // don't break the loop on single failures
           console.error('Failed to fetch variant/product for cart item', item.cart_item_id, e)
         }
         if (!mounted) return
@@ -250,13 +231,18 @@ export default function Cart() {
     if (!couponCode.trim()) return
     
     setCouponError('')
+    setIsApplyingCoupon(true)
     try {
       const result = await api.applyCoupon(couponCode, cart.cart_id)
       setAppliedCoupon(result)
-      refresh() // Refresh cart to get updated totals
+      refresh()
+      toast.success('Coupon applied successfully!')
     } catch (error) {
       const msg = (error && (error.data && error.data.message)) ? error.data.message : (error && error.message) ? error.message : 'Invalid coupon code'
       setCouponError(msg)
+      toast.error(msg)
+    } finally {
+      setIsApplyingCoupon(false)
     }
   }
 
@@ -266,255 +252,403 @@ export default function Cart() {
       setAppliedCoupon(null)
       setCouponCode('')
       refresh()
+      toast.success('Coupon removed')
     } catch (error) {
       console.error('Failed to remove coupon', error)
+      toast.error('Failed to remove coupon')
     }
   }
 
   if (!cart.items || cart.items.length === 0) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Shopping Cart' }]} />
-        <div className="text-center py-12">
-          <div className="text-6xl mb-4">🛒</div>
-          <h2 className="text-2xl font-semibold mb-4">Your cart is empty</h2>
-          <p className="text-gray-600 mb-8">Looks like you haven't added anything to your cart yet.</p>
-          <Link 
-            to="/products" 
-            className="inline-block px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-          >
-            Continue Shopping
-          </Link>
+      <div className="min-h-screen bg-gray-50 py-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Shopping Cart' }]} />
+          
+          <div className="text-center py-16">
+            <div className="w-32 h-32 mx-auto mb-6 bg-gray-200 rounded-full flex items-center justify-center">
+              <div className="text-4xl">🛒</div>
+            </div>
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">Your cart is empty</h2>
+            <p className="text-lg text-gray-600 mb-8 max-w-md mx-auto">
+              Looks like you haven't added anything to your cart yet. Start shopping to discover amazing products!
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link 
+                to="/products" 
+                className="inline-flex items-center justify-center px-8 py-3 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm"
+              >
+                <ArrowLeft size={20} className="mr-2" />
+                Continue Shopping
+              </Link>
+              <Link 
+                to="/categories" 
+                className="inline-flex items-center justify-center px-8 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Browse Categories
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Shopping Cart' }]} />
-      
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Cart Items */}
-        <div className="lg:w-2/3">
-          <div className="bg-white rounded-lg shadow-sm border">
-            <div className="p-6 border-b">
+    <div className="min-h-screen bg-gray-50 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Shopping Cart' }]} />
+        
+        {/* Mobile Header */}
+        <div className="lg:hidden mb-6">
+          <div className="bg-white rounded-xl shadow-sm p-6">
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              Shopping Cart ({cart.items.length} {cart.items.length === 1 ? 'item' : 'items'})
+            </h1>
+            <div className="flex items-center text-sm text-gray-600">
+              <Truck size={16} className="mr-1" />
+              <span>Free shipping on orders over ₹500</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
+          {/* Cart Items - Main Content */}
+          <div className="lg:w-2/3">
+            {/* Desktop Header */}
+            <div className="hidden lg:block bg-white rounded-xl shadow-sm p-6 mb-6">
               <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-semibold">Shopping Cart ({cart.items.length} items)</h1>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  Shopping Cart ({cart.items.length} {cart.items.length === 1 ? 'item' : 'items'})
+                </h1>
+                <Link 
+                  to="/products" 
+                  className="inline-flex items-center text-indigo-600 hover:text-indigo-700 font-medium"
+                >
+                  <ArrowLeft size={18} className="mr-2" />
+                  Continue Shopping
+                </Link>
               </div>
             </div>
 
-            <div className="divide-y">
+            {/* Cart Items List */}
+            <div className="space-y-4">
               {cart.items.map(item => (
-                <div key={item.cart_item_id} className="p-6">
-                  <div className="flex gap-4">
-                    {/* Product Image */}
-                    <div className="flex-shrink-0 relative">
-                      { (Number(item.stock_quantity || 0) <= 0) && (
-                        <div className="absolute inset-0 bg-black bg-opacity-50 z-10 flex items-center justify-center text-white font-bold">Out of stock</div>
-                      ) }
-                      <img 
-                        src={(function(){
-                          const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
-                          const url = resolveImageUrl(item) || ''
-                          if (!url) return `${baseUrl}/uploads/products/placeholder_100.jpg`
-                          if (/^https?:\/\//i.test(url)) return url
-                          if (url.startsWith('/')) return `${baseUrl}${url}`
-                          return `${baseUrl}/${url}`
-                        })()} 
-                        alt={item.product_name}
-                        className="w-20 h-20 object-cover rounded border"
-                        onError={(e) => {
-                          try{ const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'; e.target.src = `${baseUrl}/uploads/products/placeholder_100.jpg` }catch(_){}
-                        }}
-                      />
-                    </div>
+                <div key={item.cart_item_id} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                  <div className="p-4 sm:p-6">
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      {/* Product Image */}
+                      <div className="flex-shrink-0 relative">
+                        <div className="relative">
+                          {Number(item.stock_quantity || 0) <= 0 && (
+                            <div className="absolute inset-0 bg-black bg-opacity-60 z-10 flex items-center justify-center">
+                              <span className="text-white text-sm font-medium bg-red-600 px-2 py-1 rounded">Out of stock</span>
+                            </div>
+                          )}
+                          <img 
+                            src={(function(){
+                              const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+                              const url = resolveImageUrl(item) || ''
+                              if (!url) return `${baseUrl}/uploads/products/placeholder_100.jpg`
+                              if (/^https?:\/\//i.test(url)) return url
+                              if (url.startsWith('/')) return `${baseUrl}${url}`
+                              return `${baseUrl}/${url}`
+                            })()} 
+                            alt={item.product_name}
+                            className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
+                            onError={(e) => {
+                              try{ 
+                                const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+                                e.target.src = `${baseUrl}/uploads/products/placeholder_100.jpg` 
+                              }catch(_){}
+                            }}
+                          />
+                        </div>
+                      </div>
 
-                    {/* Product Details */}
-                    <div className="flex-grow">
-                      <Link 
-                        to={`/products/${getProductSlug(item)}`}
-                        className="font-medium text-lg hover:text-indigo-600 transition-colors"
-                      >
-                        {getProductTitle(item)}
-                      </Link>
+                      {/* Product Details */}
+                      <div className="flex-grow min-w-0">
+                        <Link 
+                          to={`/products/${getProductSlug(item)}`}
+                          className="block font-semibold text-lg text-gray-900 hover:text-indigo-600 transition-colors mb-1 line-clamp-2"
+                        >
+                          {getProductTitle(item)}
+                        </Link>
 
-                      {/* Variant label (from variant attributes) */}
-                      {(() => {
-                        const label = getAttributeSummary(item)
-                        return label ? (<div className="mt-1 text-sm text-gray-600"><span className="font-medium">{label}</span></div>) : null
-                      })()}
+                        {/* Variant Attributes */}
+                        {(() => {
+                          const label = getAttributeSummary(item)
+                          return label ? (
+                            <div className="text-sm text-gray-600 mb-2">
+                              <span className="bg-gray-100 px-2 py-1 rounded-md">{label}</span>
+                            </div>
+                          ) : null
+                        })()}
 
-                      {/* Brand */}
-                      {item.brand && (
-                        <div className="text-sm text-gray-500">Brand: {item.brand}</div>
-                      )}
+                        {/* Price - Mobile */}
+                        <div className="sm:hidden mb-3">
+                          <div className="text-xl font-bold text-gray-900">
+                            ₹{(item.price_at_add * item.qty).toLocaleString()}
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            ₹{item.price_at_add.toLocaleString()} each
+                          </div>
+                        </div>
 
-                      {/* Stock Status */}
-                      <div className={`text-sm mt-1 ${
-                        item.stock_quantity > 10 ? 'text-green-600' : 
-                        item.stock_quantity > 0 ? 'text-orange-600' : 'text-red-600'
-                      }`}>
-                        {item.stock_quantity > 10 ? 'In Stock' : 
-                         item.stock_quantity > 0 ? `Only ${item.stock_quantity} left` : 'Out of Stock'}
+                        {/* Stock Status */}
+                        <div className={`inline-flex items-center text-sm px-2 py-1 rounded-full ${
+                          item.stock_quantity > 10 ? 'bg-green-100 text-green-800' : 
+                          item.stock_quantity > 0 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'
+                        }`}>
+                          <div className="w-2 h-2 rounded-full mr-2 bg-current"></div>
+                          {item.stock_quantity > 10 ? 'In Stock' : 
+                           item.stock_quantity > 0 ? `Only ${item.stock_quantity} left` : 'Out of Stock'}
+                        </div>
+                      </div>
+
+                      {/* Price & Actions - Desktop */}
+                      <div className="hidden sm:flex flex-col items-end justify-between min-w-[140px]">
+                        <div className="text-right">
+                          <div className="text-xl font-bold text-gray-900 mb-1">
+                            ₹{(item.price_at_add * item.qty).toLocaleString()}
+                          </div>
+                          <div className="text-sm text-gray-600">
+                            ₹{item.price_at_add.toLocaleString()} each
+                          </div>
+                        </div>
+
+                        {/* Remove Button - Desktop */}
+                        <button
+                          onClick={() => removeItem(item.cart_item_id)}
+                          disabled={removingItems.has(item.cart_item_id)}
+                          className="inline-flex items-center text-red-600 hover:text-red-700 text-sm font-medium disabled:opacity-50"
+                        >
+                          {removingItems.has(item.cart_item_id) ? (
+                            <Loader size={16} className="mr-1 animate-spin" />
+                          ) : (
+                            <Trash2 size={16} className="mr-1" />
+                          )}
+                          {removingItems.has(item.cart_item_id) ? 'Removing...' : 'Remove'}
+                        </button>
                       </div>
                     </div>
 
-                    {/* Price & Actions */}
-                    <div className="flex-shrink-0 text-right">
-                      <div className="text-lg font-semibold mb-2">
-                        ₹{(item.price_at_add * item.qty).toLocaleString()}
-                      </div>
-                      <div className="text-sm text-gray-600 mb-3">
-                        ₹{item.price_at_add.toLocaleString()} each
-                      </div>
-
+                    {/* Quantity Controls & Remove - Bottom Row */}
+                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
                       {/* Quantity Controls */}
-                      <div className="flex items-center gap-2 justify-end mb-3">
-                        <button
-                          onClick={() => updateQuantity(item.cart_item_id, item.qty - 1)}
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center border border-gray-300 rounded-lg">
+                          <button
+                            onClick={() => updateQuantity(item.cart_item_id, item.qty - 1)}
                             disabled={qtyUpdatingItems.has(item.cart_item_id) || item.qty <= 1}
-                          className="w-8 h-8 flex items-center justify-center border rounded hover:bg-gray-50 disabled:opacity-50"
-                        >
-                          −
-                        </button>
-                        <span className="w-8 text-center font-medium">
-                          {qtyUpdatingItems.has(item.cart_item_id) ? '...' : item.qty}
-                        </span>
-                        <button
-                          onClick={() => updateQuantity(item.cart_item_id, item.qty + 1)}
+                            className="w-10 h-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <Minus size={16} />
+                          </button>
+                          <span className="w-12 text-center font-medium text-gray-900">
+                            {qtyUpdatingItems.has(item.cart_item_id) ? (
+                              <Loader size={16} className="mx-auto animate-spin" />
+                            ) : (
+                              item.qty
+                            )}
+                          </span>
+                          <button
+                            onClick={() => updateQuantity(item.cart_item_id, item.qty + 1)}
                             disabled={qtyUpdatingItems.has(item.cart_item_id) || item.stock_quantity <= item.qty}
-                          className="w-8 h-8 flex items-center justify-center border rounded hover:bg-gray-50 disabled:opacity-50"
-                        >
-                          +
-                        </button>
+                            className="w-10 h-10 flex items-center justify-center hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <Plus size={16} />
+                          </button>
+                        </div>
                       </div>
 
-                      {/* Remove Button */}
+                      {/* Remove Button - Mobile */}
                       <button
                         onClick={() => removeItem(item.cart_item_id)}
                         disabled={removingItems.has(item.cart_item_id)}
-                        title="Remove item"
-                        className={`inline-flex items-center gap-2 px-3 py-1 border rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed ${removingItems.has(item.cart_item_id) ? 'border-red-200 bg-red-50 text-red-700' : 'border-transparent text-red-600 hover:bg-red-50 hover:border-red-100 hover:text-red-700'}`}
+                        className="sm:hidden inline-flex items-center text-red-600 hover:text-red-700 text-sm font-medium disabled:opacity-50"
                       >
-                        <Trash2 size={16} />
-                        <span>{removingItems.has(item.cart_item_id) ? 'Removing...' : 'Remove'}</span>
+                        {removingItems.has(item.cart_item_id) ? (
+                          <Loader size={16} className="mr-1 animate-spin" />
+                        ) : (
+                          <Trash2 size={16} className="mr-1" />
+                        )}
+                        Remove
                       </button>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
 
-          {/* Continue Shopping */}
-          <div className="mt-4">
-            <Link 
-              to="/products" 
-              className="inline-flex items-center gap-2 text-indigo-600 hover:text-indigo-700 transition-colors"
-            >
-              ← Continue Shopping
-            </Link>
-          </div>
-        </div>
-
-        {/* Order Summary */}
-        <div className="lg:w-1/3">
-          <div className="bg-white rounded-lg shadow-sm border p-6 sticky top-4">
-            <h3 className="text-lg font-semibold mb-4">Order Summary</h3>
-
-            {/* Price Breakdown */}
-            <div className="space-y-3 mb-6">
-              <div className="flex justify-between">
-                <span>Subtotal ({cart.items.length} items)</span>
-                <span>₹{subtotal.toLocaleString()}</span>
-              </div>
-              
-              {appliedCoupon && (
-                <div className="flex justify-between text-green-600">
-                  <span>Discount ({appliedCoupon.code})</span>
-                  <span>-₹{discount.toLocaleString()}</span>
+            {/* Trust Badges - Mobile */}
+            <div className="lg:hidden mt-6 bg-white rounded-xl shadow-sm p-6">
+              <div className="grid grid-cols-2 gap-4 text-center">
+                <div className="flex flex-col items-center">
+                  <Truck size={24} className="text-green-600 mb-2" />
+                  <div className="text-sm font-medium text-gray-900">Free Shipping</div>
+                  <div className="text-xs text-gray-600">Over ₹500</div>
                 </div>
-              )}
-
-              <div className="flex justify-between">
-                <span>Shipping</span>
-                <span>{shipping === 0 ? 'FREE' : `₹${shipping}`}</span>
-              </div>
-
-              <div className="flex justify-between">
-                <span>Tax (GST 18%)</span>
-                <span>₹{tax.toFixed(2)}</span>
-              </div>
-
-              <div className="border-t pt-3 flex justify-between text-lg font-semibold">
-                <span>Total</span>
-                <span>₹{total.toLocaleString()}</span>
-              </div>
-
-              {subtotal < 500 && (
-                <div className="text-sm text-green-600 bg-green-50 p-2 rounded">
-                  Add ₹{(500 - subtotal).toLocaleString()} more for FREE shipping!
+                <div className="flex flex-col items-center">
+                  <RotateCcw size={24} className="text-blue-600 mb-2" />
+                  <div className="text-sm font-medium text-gray-900">Easy Returns</div>
+                  <div className="text-xs text-gray-600">30 Days</div>
                 </div>
-              )}
+                <div className="flex flex-col items-center">
+                  <Shield size={24} className="text-purple-600 mb-2" />
+                  <div className="text-sm font-medium text-gray-900">Secure Payment</div>
+                  <div className="text-xs text-gray-600">100% Safe</div>
+                </div>
+                <div className="flex flex-col items-center">
+                  <Phone size={24} className="text-orange-600 mb-2" />
+                  <div className="text-sm font-medium text-gray-900">24/7 Support</div>
+                  <div className="text-xs text-gray-600">Always Here</div>
+                </div>
+              </div>
             </div>
+          </div>
 
-            {/* Coupon Code */}
-            <div className="mb-6">
-              {!appliedCoupon ? (
-                <div>
-                  <label className="block text-sm font-medium mb-2">Coupon Code</label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                      placeholder="Enter coupon code"
-                      className="flex-1 px-3 py-2 border rounded focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
+          {/* Order Summary */}
+          <div className="lg:w-1/3">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 sticky top-6">
+              {/* Order Summary Header */}
+              <div className="p-6 border-b border-gray-200">
+                <h3 className="text-xl font-bold text-gray-900">Order Summary</h3>
+              </div>
+
+              {/* Free Shipping Progress */}
+              {subtotal < freeShippingThreshold && (
+                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-200">
+                  <div className="flex items-center justify-between text-sm mb-2">
+                    <span className="font-medium text-gray-700">Free shipping</span>
+                    <span className="text-gray-600">₹{(freeShippingThreshold - subtotal).toLocaleString()} away</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-2">
+                    <div 
+                      className="bg-gradient-to-r from-green-400 to-green-500 h-2 rounded-full transition-all duration-300"
+                      style={{ width: `${progressToFreeShipping}%` }}
+                    ></div>
+                  </div>
+                </div>
+              )}
+
+              {/* Price Breakdown */}
+              <div className="p-6 space-y-4">
+                <div className="flex justify-between text-gray-600">
+                  <span>Subtotal ({cart.items.length} items)</span>
+                  <span className="font-medium">₹{subtotal.toLocaleString()}</span>
+                </div>
+                
+                {appliedCoupon && (
+                  <div className="flex justify-between text-green-600">
+                    <span className="flex items-center">
+                      <Tag size={14} className="mr-1" />
+                      Discount ({appliedCoupon.code})
+                    </span>
+                    <span className="font-medium">-₹{discount.toLocaleString()}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between text-gray-600">
+                  <span>Shipping</span>
+                  <span className="font-medium">
+                    {shipping === 0 ? (
+                      <span className="text-green-600">FREE</span>
+                    ) : (
+                      `₹${shipping}`
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex justify-between text-gray-600">
+                  <span>Tax (GST 18%)</span>
+                  <span className="font-medium">₹{tax.toFixed(2)}</span>
+                </div>
+
+                <div className="border-t border-gray-200 pt-4">
+                  <div className="flex justify-between text-lg font-bold text-gray-900">
+                    <span>Total</span>
+                    <span>₹{total.toLocaleString()}</span>
+                  </div>
+                  <div className="text-sm text-gray-500 mt-1">Inclusive of all taxes</div>
+                </div>
+              </div>
+
+              {/* Coupon Section */}
+              <div className="px-6 pb-6">
+                {!appliedCoupon ? (
+                  <div>
+                    <div className="flex flex-col sm:flex-row gap-2 mb-3">
+                      <input
+                        type="text"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        placeholder="Enter coupon code"
+                        className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      />
+                      <button
+                        onClick={applyCoupon}
+                        disabled={!couponCode.trim() || isApplyingCoupon}
+                        className="w-full sm:w-auto px-6 py-3 bg-gray-800 text-white font-medium rounded-lg hover:bg-gray-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-center"
+                      >
+                        {isApplyingCoupon ? (
+                          <Loader size={18} className="animate-spin mx-auto" />
+                        ) : (
+                          'Apply'
+                        )}
+                      </button>
+                    </div>
+                    {couponError && (
+                      <div className="text-red-600 text-sm bg-red-50 p-2 rounded">{couponError}</div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between bg-green-50 p-4 rounded-lg border border-green-200">
+                    <div className="flex items-center">
+                      <Tag size={16} className="text-green-600 mr-2" />
+                      <div>
+                        <div className="text-green-800 font-medium">{appliedCoupon.code}</div>
+                        <div className="text-green-700 text-sm">{appliedCoupon.description}</div>
+                      </div>
+                    </div>
                     <button
-                      onClick={applyCoupon}
-                      disabled={!couponCode.trim()}
-                      className="px-4 py-2 bg-gray-800 text-white rounded hover:bg-gray-900 disabled:opacity-50"
+                      onClick={removeCoupon}
+                      className="text-green-800 hover:text-green-900 text-sm font-medium"
                     >
-                      Apply
+                      Remove
                     </button>
                   </div>
-                  {couponError && (
-                    <div className="text-red-600 text-sm mt-2">{couponError}</div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex justify-between items-center bg-green-50 p-3 rounded">
-                  <div>
-                    <div className="text-green-800 font-medium">{appliedCoupon.code}</div>
-                    <div className="text-green-600 text-sm">{appliedCoupon.description}</div>
-                  </div>
-                  <button
-                    onClick={removeCoupon}
-                    className="text-green-800 hover:text-green-900"
-                  >
-                    Remove
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Checkout Button */}
-            <Link 
-              to="/checkout" 
-              className="block w-full text-center px-6 py-3 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-medium"
-            >
-              Proceed to Checkout
-            </Link>
-
-            {/* Security Badges */}
-            <div className="mt-4 text-center text-xs text-gray-500">
-              <div className="flex justify-center gap-4 mb-2">
-                <span>🔒 Secure Checkout</span>
-                <span>🛡️ Buyer Protection</span>
+                )}
               </div>
-              <div>Free returns • 24/7 support</div>
+
+              {/* Checkout Button */}
+              <div className="px-6 pb-6">
+                <Link 
+                  to="/checkout" 
+                  className="block w-full text-center px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-lg hover:from-indigo-700 hover:to-purple-700 transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+                >
+                  Proceed to Checkout
+                </Link>
+              </div>
+
+              {/* Security & Trust - Desktop */}
+              <div className="hidden lg:block px-6 pb-6">
+                <div className="border-t border-gray-200 pt-6">
+                  <div className="flex items-center justify-center gap-6 text-sm text-gray-600 mb-3">
+                    <div className="flex items-center">
+                      <Shield size={16} className="mr-1" />
+                      <span>Secure Checkout</span>
+                    </div>
+                    <div className="flex items-center">
+                      <Truck size={16} className="mr-1" />
+                      <span>Free Returns</span>
+                    </div>
+                  </div>
+                  <div className="text-center text-xs text-gray-500">
+                    🔒 Your payment information is encrypted and secure
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
