@@ -410,7 +410,7 @@ export default function Cart() {
     setCouponError('')
     setIsApplyingCoupon(true)
     try {
-      const result = await api.applyCoupon(couponCode, cart.cart_id)
+  const result = await api.applyCoupon(couponCode, cart.cart_id, subtotal)
       setAppliedCoupon(result)
       refresh()
       toast.success('Coupon applied successfully!')

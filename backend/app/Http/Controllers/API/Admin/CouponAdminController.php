@@ -34,7 +34,13 @@ class CouponAdminController extends Controller
 
     public function show($id)
     {
-        return response()->json(Coupon::findOrFail($id));
+        // Allow fetching by numeric id or by coupon code string. The public
+        // route uses the same controller method so support both forms.
+        $coupon = Coupon::where('coupon_id', $id)->orWhere('code', $id)->first();
+        if (!$coupon) {
+            return response()->json(['message' => 'Not found'], 404);
+        }
+        return response()->json($coupon);
     }
 
     public function update(Request $request,$id)

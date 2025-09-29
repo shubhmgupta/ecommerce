@@ -122,6 +122,48 @@ export const updateCartItem = (id, payload) => request(`/cart/items/${id}`, { me
 
 export const checkout = (payload, token) => request('/checkout', { method: 'POST', headers: {'Content-Type':'application/json', ...(token?{'Authorization':'Bearer '+token}:{})}, body: JSON.stringify(payload) })
 
+// Validate coupon code against backend and compute discount amount for UI preview.
+// This fetches the coupon resource from the backend, then applies the same
+// discount rules as the server to produce a `discount_amount` field using
+// the provided `subtotal` so the frontend can show an estimate.
+export const applyCoupon = async (code, cartId, subtotal = 0) => {
+  if (!code) throw { status: 400, data: { message: 'Missing coupon code' } }
+  // backend exposes a public GET /coupons/{code} which returns coupon data
+  const coupon = await request(`/coupons/${encodeURIComponent(code)}`)
+  // coupon may be returned directly or wrapped in data; normalize
+  const c = (coupon && coupon.data) ? coupon.data : coupon
+
+  if (!c) throw { status: 404, data: { message: 'Coupon not found' } }
+
+  // Basic validation mirrors server-side checks (valid_from/valid_to/min_order_amount)
+  try {
+    const now = new Date()
+    if (c.valid_from && new Date(c.valid_from) > now) throw { status: 400, data: { message: 'Coupon not yet valid' } }
+    if (c.valid_to && new Date(c.valid_to) < now) throw { status: 400, data: { message: 'Coupon expired' } }
+    if (c.min_order_amount && Number(subtotal || 0) < Number(c.min_order_amount)) throw { status: 400, data: { message: 'Order does not meet coupon minimum' } }
+  } catch (e) {
+    // rethrow structured errors
+    if (e && e.status) throw e
+    throw { status: 400, data: { message: 'Coupon validation failed' } }
+  }
+
+  // compute discount similar to server: percentage or flat, respecting max_discount_amount
+  let discount = 0
+  if (c.discount_type === 'percentage') {
+    discount = Math.min(Number(c.max_discount_amount ?? Number.MAX_SAFE_INTEGER), (Number(subtotal || 0) * (Number(c.discount_value || 0) / 100)))
+  } else {
+    discount = Math.min(Number(c.max_discount_amount ?? Number.MAX_SAFE_INTEGER), Number(c.discount_value || 0))
+  }
+  discount = Math.round((discount + Number.EPSILON) * 100) / 100
+
+  return { ...c, discount_amount: discount }
+}
+
+export const removeCoupon = async (cartId) => {
+  // No server-side cart coupon endpoint exists; just resolve so frontend can clear UI state.
+  return { message: 'ok' }
+}
+
 export const login = (payload) => request('/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 export const register = (payload) => request('/register', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 
