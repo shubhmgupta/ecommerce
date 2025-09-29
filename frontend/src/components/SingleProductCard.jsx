@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import * as api from '../api'
 import ErrorBoundary from './common/ErrorBoundary'
 
 const SingleProductCard = ({ product }) => {
@@ -11,7 +12,7 @@ const SingleProductCard = ({ product }) => {
   const [currentVariant, setCurrentVariant] = useState(null);
   const [primaryImage, setPrimaryImage] = useState('');
   
-  const { refresh, addItemOptimistic } = useCart()
+  const { cart, refresh, setCart, addItemOptimistic, removeItemOptimistic } = useCart()
   const navigate = useNavigate()
   const [adding, setAdding] = useState(false)
   const [buying, setBuying] = useState(false)
@@ -205,7 +206,15 @@ const SingleProductCard = ({ product }) => {
         // eslint-disable-next-line no-console
         console.warn('buyNow: currentVariant has no recognized id, proceeding without variant_id', { currentVariant });
       }
-      const payload = vid ? { product_id: product.product_id, variant_id: vid, qty: 1, price_at_add: currentVariant.price ?? currentVariant.final_price ?? product.base_price } : { product_id: product.product_id, qty: 1, price_at_add: product.base_price }
+      const payload = vid ? {
+        product_id: product.product_id,
+        variant_id: vid,
+        qty: 1,
+        price_at_add: currentVariant.price ?? currentVariant.final_price ?? product.base_price,
+        // include lightweight snapshots so guest cart shows title/image/availability
+        product: { product_id: product.product_id, name: product.name, slug: product.slug, images: product.images ? product.images.slice(0,3) : undefined },
+        variant: { ...(currentVariant || {}), variant_id: vid }
+      } : { product_id: product.product_id, qty: 1, price_at_add: product.base_price, product: { product_id: product.product_id, name: product.name, slug: product.slug }, variant: undefined }
       // optimistic add: update UI immediately and navigate; background task will refresh authoritative cart
       addItemOptimistic(payload).catch(e => console.error('Buy now failed (background)', e))
       navigate('/checkout')
@@ -247,7 +256,14 @@ const SingleProductCard = ({ product }) => {
         // eslint-disable-next-line no-console
         console.warn('addToCart: currentVariant has no recognized id, proceeding without variant_id', { currentVariant });
       }
-      const payload = vid ? { product_id: product.product_id, variant_id: vid, qty: 1, price_at_add: currentVariant.price ?? currentVariant.final_price ?? product.base_price } : { product_id: product.product_id, qty: 1, price_at_add: product.base_price }
+      const payload = vid ? {
+        product_id: product.product_id,
+        variant_id: vid,
+        qty: 1,
+        price_at_add: currentVariant.price ?? currentVariant.final_price ?? product.base_price,
+        product: { product_id: product.product_id, name: product.name, slug: product.slug, images: product.images ? product.images.slice(0,3) : undefined },
+        variant: { ...(currentVariant || {}), variant_id: vid }
+      } : { product_id: product.product_id, qty: 1, price_at_add: product.base_price, product: { product_id: product.product_id, name: product.name, slug: product.slug }, variant: undefined }
       // optimistic add: update UI immediately and navigate; background task will refresh authoritative cart
       addItemOptimistic(payload).catch(e => console.error('Add to cart failed (background)', e))
       navigate('/cart')
@@ -257,6 +273,94 @@ const SingleProductCard = ({ product }) => {
       setAdding(false)
     }
   }
+
+  // Helpers to find matching cart item for current variant/product
+  const findMatchingCartItem = () => {
+    try {
+      if (!cart || !Array.isArray(cart.items)) return null
+      const vid = getVariantId(currentVariant)
+      // prefer exact variant match
+      if (vid) {
+        const byVariant = cart.items.find(i => {
+          const iv = i.variant_id ?? (i.variant && (i.variant.variant_id ?? i.variant.id))
+          return iv !== undefined && String(iv) === String(vid)
+        })
+        if (byVariant) return byVariant
+        // if product has variants, we do NOT fallback to product-level matching — we want per-variant quantities
+        if (Array.isArray(productVariants) && productVariants.length) return null
+      }
+      // fallback to product-level match only if this product has no variants
+      const pid = product.product_id ?? product.id
+      const byProduct = cart.items.find(i => String(i.product_id) === String(pid))
+      return byProduct || null
+    } catch (e) { return null }
+  }
+
+  const [updatingQty, setUpdatingQty] = useState(false)
+  const [matchedItem, setMatchedItem] = useState(null)
+
+  const changeQty = async (delta) => {
+    if (!currentVariant) return
+    const match = matchedItem || findMatchingCartItem()
+    const storedToken = (() => { try { return localStorage.getItem('token') } catch(e){ return null } })()
+    if (!match) {
+      // no existing item, treat as add
+      return addToCart()
+    }
+  const currentQty = Number(match.qty ?? match.quantity ?? 0)
+  const newQty = currentQty + delta
+    if (newQty < 1) {
+      // remove
+      setUpdatingQty(true)
+      try {
+      if (storedToken) {
+        await api.removeCartItem(match.cart_item_id)
+        await refresh()
+        } else {
+          // guest path: update localStorage
+          try{
+            const raw = localStorage.getItem('guest_cart_v1')
+            const parsed = raw ? JSON.parse(raw) : { items: [] }
+            parsed.items = (parsed.items || []).filter(i => i.cart_item_id !== match.cart_item_id)
+            localStorage.setItem('guest_cart_v1', JSON.stringify(parsed))
+            setCart(parsed)
+          }catch(e){ console.error('guest remove failed', e) }
+        }
+      } catch (e) {
+        console.error('remove item failed', e)
+      } finally { setUpdatingQty(false) }
+      return
+    }
+
+    // update quantity to newQty
+    setUpdatingQty(true)
+    try {
+      if (storedToken) {
+        await api.updateCartItem(match.cart_item_id, { qty: newQty })
+        await refresh()
+      } else {
+        try{
+          const raw = localStorage.getItem('guest_cart_v1')
+          const parsed = raw ? JSON.parse(raw) : { items: [] }
+          parsed.items = (parsed.items || []).map(i => i.cart_item_id === match.cart_item_id ? { ...i, qty: newQty } : i)
+          localStorage.setItem('guest_cart_v1', JSON.stringify(parsed))
+          setCart(parsed)
+        }catch(e){ console.error('guest update qty failed', e) }
+      }
+    } catch (e) {
+      console.error('update qty failed', e)
+    } finally { setUpdatingQty(false) }
+  }
+
+  // keep matchedItem in sync whenever cart or currentVariant/attributes change
+  useEffect(() => {
+    try {
+      const m = findMatchingCartItem()
+      setMatchedItem(m)
+    } catch (e) {
+      setMatchedItem(null)
+    }
+  }, [cart, currentVariant, selectedAttributes])
 
   if (!product) {
     return (
@@ -387,16 +491,52 @@ const SingleProductCard = ({ product }) => {
           
           {/* Action Buttons - responsive 50/50 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-            <button 
-              onClick={addToCart}
-              disabled={!currentVariant || getVariantStock(currentVariant) === 0 || adding}
-              className={`w-full py-3 px-4 rounded-md font-semibold flex items-center justify-center gap-2 transition-all ${ (currentVariant && getVariantStock(currentVariant) > 0 && !adding) ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed' }`}
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-              Add to Cart
-            </button>
+            {/* If selected variant already exists in cart, show +/- controls */}
+            {(() => {
+              const match = matchedItem || findMatchingCartItem()
+              const disabled = !currentVariant || getVariantStock(currentVariant) === 0 || updatingQty
+              // consider a variant available if stock > 0 OR if there is a matched cart item (guest) with qty > 0
+              const isAvailable = (!!currentVariant && getVariantStock(currentVariant) > 0) || ((matchedItem && (Number(matchedItem.qty ?? matchedItem.quantity ?? 0) > 0)))
+              if (match) {
+                if (!isAvailable) {
+                  return (
+                    <div className="w-full py-3 px-4 rounded-md font-semibold text-center bg-gray-100 text-gray-600">Out of stock</div>
+                  )
+                }
+                return (
+                  <div className="w-full py-2 rounded-lg bg-orange-600 text-white hover:bg-orange-700 flex items-center justify-center gap-4">
+                    <button
+                      onClick={() => changeQty(-1)}
+                      disabled={updatingQty || !isAvailable}
+                      className={`px-3 py-1 rounded bg-white bg-opacity-10 hover:bg-opacity-20 ${updatingQty || !isAvailable ? 'opacity-60 cursor-not-allowed' : ''}`}
+                    >
+                      -
+                    </button>
+                    <div className="px-3 py-1">{String(match.qty ?? match.quantity ?? 0)}</div>
+                    <button
+                      onClick={() => changeQty(1)}
+                      disabled={updatingQty || !isAvailable || (getVariantStock(currentVariant) <= (match.qty || match.quantity || 0))}
+                      className={`px-3 py-1 rounded bg-white bg-opacity-10 hover:bg-opacity-20 ${updatingQty || !isAvailable ? 'opacity-60 cursor-not-allowed' : ''}`}
+                    >
+                      +
+                    </button>
+                  </div>
+                )
+              }
+              // default: show Add to Cart (use same color as Buy Now)
+              return (
+                <button 
+                  onClick={addToCart}
+                  disabled={!currentVariant || getVariantStock(currentVariant) === 0 || adding}
+                  className={`w-full py-3 px-4 rounded-md font-semibold flex items-center justify-center gap-2 transition-all ${ (currentVariant && getVariantStock(currentVariant) > 0 && !adding) ? 'bg-orange-600 text-white hover:bg-orange-700' : 'bg-gray-200 text-gray-500 cursor-not-allowed' }`}
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                  </svg>
+                  Add to Cart
+                </button>
+              )
+            })()}
 
             <button 
               onClick={buyNow}

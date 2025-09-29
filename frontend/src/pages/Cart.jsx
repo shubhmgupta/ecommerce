@@ -45,8 +45,9 @@ export default function Cart() {
   const groupedItems = (function buildGroups(){
     const groups = new Map()
     for (const it of (cart.items || [])){
+      // determine variant id from nested shape or top-level fields (guest items may only have variant_id)
       const v = it.variant || it.product_variant || null
-      const vid = v ? (v.variant_id ?? v.id ?? v.variantId ?? null) : null
+      const vid = (it.variant_id ?? it.variantId ?? it.value_id) ?? (v ? (v.variant_id ?? v.id ?? v.variantId ?? null) : null)
       const pid = it.product_id ?? (it.product && (it.product.product_id || it.product.id))
       const key = vid ? `v:${vid}` : `p:${pid}`
       if (!groups.has(key)) groups.set(key, { key, items: [], qty: 0 })
@@ -88,6 +89,29 @@ export default function Cart() {
     }catch(e){}
     return { key: g.key, label, qty, rate, amt }
   })
+
+  // Helper: derive a sensible stock number for an item from multiple possible fields
+  const getItemStock = (item) => {
+    try {
+      const cand = (v => {
+        if (!v) return undefined
+        return v.stock ?? v.qty ?? v.quantity ?? v.inventory ?? v.inventory_qty ?? v.stock_quantity ?? undefined
+      })
+      // prefer explicit top-level stock_quantity
+      if (typeof item.stock_quantity !== 'undefined') return Number(item.stock_quantity)
+      // check nested variant snapshot
+      if (item.variant) {
+        const v = cand(item.variant)
+        if (typeof v !== 'undefined') return Number(v)
+      }
+      // check nested product-level stock
+      if (item.product) {
+        const p = cand(item.product)
+        if (typeof p !== 'undefined') return Number(p)
+      }
+      return undefined
+    } catch (e) { return undefined }
+  }
 
 
   const removeItem = async (id) => {
@@ -521,7 +545,7 @@ export default function Cart() {
                       {/* Product Image */}
                       <div className="flex-shrink-0 relative">
                         <div className="relative">
-                          {Number(item.stock_quantity || 0) <= 0 && (
+                          {typeof getItemStock(item) !== 'undefined' && Number(getItemStock(item)) <= 0 && (
                             <div className="absolute inset-0 bg-black bg-opacity-60 z-10 flex items-center justify-center">
                               <span className="text-white text-sm font-medium bg-red-600 px-2 py-1 rounded">Out of stock</span>
                             </div>
@@ -587,12 +611,10 @@ export default function Cart() {
 
                         {/* Stock Status */}
                         <div className={`inline-flex items-center text-sm px-2 py-1 rounded-full ${
-                          item.stock_quantity > 10 ? 'bg-green-100 text-green-800' : 
-                          item.stock_quantity > 0 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'
+                          (typeof getItemStock(item) === 'undefined') ? 'bg-gray-100 text-gray-800' : (getItemStock(item) > 10 ? 'bg-green-100 text-green-800' : (getItemStock(item) > 0 ? 'bg-orange-100 text-orange-800' : 'bg-red-100 text-red-800'))
                         }`}>
                           <div className="w-2 h-2 rounded-full mr-2 bg-current"></div>
-                          {item.stock_quantity > 10 ? 'In Stock' : 
-                           item.stock_quantity > 0 ? `Only ${item.stock_quantity} left` : 'Out of Stock'}
+                          {(typeof getItemStock(item) === 'undefined') ? 'Availability unknown' : (getItemStock(item) > 10 ? 'In Stock' : (getItemStock(item) > 0 ? `Only ${getItemStock(item)} left` : 'Out of Stock'))}
                         </div>
                       </div>
 
@@ -657,9 +679,9 @@ export default function Cart() {
                             )}
                           </span>
 
-                          <button
+                            <button
                             onClick={() => updateGroupQuantity(group, displayQty + 1)}
-                            disabled={qtyUpdatingItems.has(group.key) || item.stock_quantity <= displayQty}
+                            disabled={qtyUpdatingItems.has(group.key) || (typeof getItemStock(item) !== 'undefined' && getItemStock(item) <= displayQty)}
                             aria-label="Increase quantity"
                             title="Increase quantity"
                             className="w-10 h-10 flex items-center justify-center bg-white text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"

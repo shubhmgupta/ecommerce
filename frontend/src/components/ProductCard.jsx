@@ -331,7 +331,14 @@ function QuantityControl({ product, cart, refresh, selectedVariant, availableSto
   const addOne = async () => {
     setLoading(true)
     try{
-      const payload = selectedVariant && selectedVariant.variant_id ? { product_id: product.product_id, variant_id: selectedVariant.variant_id, qty: 1, price_at_add: selectedVariant.price ?? selectedVariant.final_price ?? product.base_price } : { product_id: product.product_id, qty: 1, price_at_add: product.base_price }
+      const payload = selectedVariant && selectedVariant.variant_id ? {
+        product_id: product.product_id,
+        variant_id: selectedVariant.variant_id,
+        qty: 1,
+        price_at_add: selectedVariant.price ?? selectedVariant.final_price ?? product.base_price,
+        product: { product_id: product.product_id, name: product.name, images: product.images ? product.images.slice(0,3) : undefined },
+        variant: { ...(selectedVariant || {}), variant_id: selectedVariant.variant_id }
+      } : { product_id: product.product_id, qty: 1, price_at_add: product.base_price, product: { product_id: product.product_id, name: product.name } }
       try{
         await addItemOptimistic(payload)
       }catch(e){ console.error(e) }

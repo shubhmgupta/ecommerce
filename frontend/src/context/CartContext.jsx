@@ -80,18 +80,36 @@ export function CartProvider({children}){
   const addItemOptimistic = async (payload) => {
     // create a temporary cart item id for UI
     const tempId = 'temp-' + Date.now().toString(36)
+    // normalize guest item shape to mirror server cart item shape as much as possible
     const newItem = {
       cart_item_id: tempId,
       product_id: payload.product_id,
       variant_id: payload.variant_id,
       qty: payload.qty || payload.quantity || 1,
       price_at_add: payload.price_at_add || payload.price || 0,
-      product_name: payload.product_name || ''
+      product_name: payload.product_name || payload.product_name || '',
+      // include a minimal nested variant object so other code that expects item.variant works
+      variant: payload.variant || (payload.variant_id ? { variant_id: payload.variant_id } : undefined),
+      // include a minimal product object when available to keep UI consistent
+      product: payload.product || (payload.product_id ? { product_id: payload.product_id, name: payload.product_name || '' } : undefined),
+      // do not set stock_quantity for guest items (leave undefined) to avoid treating missing data as out-of-stock
     }
 
     // optimistic UI update
     setCart(c => {
-      const nc = { ...(c||{}), items: [ ...(c.items||[]), newItem ] }
+      // for guests, try to merge with existing same product+variant
+      const items = Array.isArray(c?.items) ? [...c.items] : []
+      if (!token && newItem.variant_id) {
+        const existingIndex = items.findIndex(i => String(i.product_id) === String(newItem.product_id) && String(i.variant_id ?? '') === String(newItem.variant_id ?? ''))
+        if (existingIndex >= 0) {
+          items[existingIndex] = { ...items[existingIndex], qty: Number(items[existingIndex].qty || 0) + Number(newItem.qty || 1) }
+        } else {
+          items.push(newItem)
+        }
+      } else {
+        items.push(newItem)
+      }
+      const nc = { ...(c||{}), items }
       // persist for guests
       if (!token) persistGuestCart(nc)
       return nc
