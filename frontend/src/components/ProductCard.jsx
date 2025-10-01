@@ -213,7 +213,7 @@ const ProductCard = ({ product }) => {
   return (
     <div 
       ref={cardRef} 
-      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col h-full transform hover:-translate-y-1"
+      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col h-full transform hover:-translate-y-1 w-full max-w-sm mx-auto"
     >
       <div className="relative overflow-hidden aspect-square">
         {/* Skeleton background for loading state */}
@@ -317,7 +317,7 @@ const ProductCard = ({ product }) => {
       </div>
       
       {/* Card Content */}
-      <div className="p-3 sm:p-4 lg:p-5 flex flex-col h-full">
+      <div className="p-2 flex flex-col h-full">
         {/* Product Title */}
         <Link to={productLink} className="block mb-2 sm:mb-3">
           <h3 className="font-semibold text-gray-900 text-sm sm:text-base lg:text-lg line-clamp-2 hover:text-orange-600 transition-colors duration-200 leading-tight">
@@ -346,7 +346,7 @@ const ProductCard = ({ product }) => {
         </div>
         
         {/* Price and Stock Section */}
-        <div className="flex flex-col gap-2 mb-3 sm:mb-4">
+        <div className="flex flex-col gap-2 mb-2 sm:mb-3">
           {/* Price Row */}
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`text-base sm:text-lg lg:text-xl font-bold ${avail > 0 ? 'text-gray-900' : 'text-gray-500'}`}>
@@ -379,7 +379,7 @@ const ProductCard = ({ product }) => {
         </div>
         
         {/* Action Buttons */}
-        <div className="flex flex-col gap-2 sm:gap-3 mt-auto">
+        <div className="flex flex-col gap-2 sm:gap-3 mt-3">
           {/* Add to Cart / Quantity Control */}
           <QuantityControl 
             product={product} 
@@ -505,7 +505,7 @@ const QuantityControl = React.memo(function QuantityControl({ product, cart, ref
     }
     
     return (
-      <div className="w-full py-2 sm:py-2.5 lg:py-3 rounded-lg bg-gradient-to-r from-orange-600 to-orange-700 text-white hover:from-orange-700 hover:to-orange-800 flex items-center justify-center gap-2 sm:gap-4 transition-all duration-200 shadow-md">
+      <div className="w-full py-2 rounded-lg bg-gradient-to-r from-orange-600 to-orange-700 text-white hover:from-orange-700 hover:to-orange-800 flex items-center justify-center transition-all duration-200 shadow-md">
         <button 
           onClick={removeOne} 
           disabled={loading} 
