@@ -215,7 +215,7 @@ const ProductCard = ({ product }) => {
       ref={cardRef} 
       className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col transform hover:-translate-y-1 w-full"
     >
-      <div className="relative overflow-hidden aspect-square">
+      <div className="relative overflow-hidden aspect-[4/3]">
         {/* Skeleton background for loading state */}
         {!imageLoaded && (
           <div className="w-full h-full bg-gray-200 animate-pulse flex items-center justify-center">
