@@ -213,7 +213,7 @@ const ProductCard = ({ product }) => {
   return (
     <div 
       ref={cardRef} 
-      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col h-full transform hover:-translate-y-1 w-full max-w-sm mx-auto"
+      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col transform hover:-translate-y-1 w-full max-w-sm mx-auto"
     >
       <div className="relative overflow-hidden aspect-square">
         {/* Skeleton background for loading state */}
@@ -317,7 +317,7 @@ const ProductCard = ({ product }) => {
       </div>
       
       {/* Card Content */}
-      <div className="p-2 flex flex-col h-full">
+      <div className="p-3 sm:p-4 lg:p-5 flex flex-col">
         {/* Product Title */}
         <Link to={productLink} className="block mb-2 sm:mb-3">
           <h3 className="font-semibold text-gray-900 text-sm sm:text-base lg:text-lg line-clamp-2 hover:text-orange-600 transition-colors duration-200 leading-tight">
