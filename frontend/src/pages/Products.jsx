@@ -223,7 +223,7 @@ const MainProductsContent = React.memo(({
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2  gap-4">
           {[...Array(6)].map((_, index) => (
             <ProductCardSkeleton key={index} />
           ))}
@@ -246,7 +246,7 @@ const MainProductsContent = React.memo(({
         )}
         
         {products.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {products.map((product, index) => (
               <Suspense key={product.product_id || product.id} fallback={<ProductCardSkeleton />}>
                 <ProductCard product={product} />

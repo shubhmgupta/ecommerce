@@ -213,7 +213,7 @@ const ProductCard = ({ product }) => {
   return (
     <div 
       ref={cardRef} 
-      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col transform hover:-translate-y-1 w-full max-w-sm mx-auto"
+      className="bg-white rounded-xl shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200 hover:border-orange-200 group flex flex-col transform hover:-translate-y-1 w-full"
     >
       <div className="relative overflow-hidden aspect-square">
         {/* Skeleton background for loading state */}
@@ -263,25 +263,6 @@ const ProductCard = ({ product }) => {
         {(selectedVariant ? (Number(selectedVariant.stock ?? selectedVariant.qty ?? selectedVariant.quantity ?? selectedVariant.inventory ?? selectedVariant.inventory_qty ?? 0) <= 0) : (product.stock <= 0)) && (
           <div className="absolute inset-0 bg-black bg-opacity-60 flex items-center justify-center text-2xl font-bold text-white">Out of stock</div>
         )}
-        {/* Wishlist Button */}
-        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 flex gap-2 items-center z-10">
-          <button 
-            className={`p-2 sm:p-2.5 rounded-full backdrop-blur-sm shadow-lg transition-all duration-200 hover:scale-110 ${
-              isWishlisted 
-                ? 'bg-red-500 text-white shadow-red-200' 
-                : 'bg-white bg-opacity-90 text-gray-600 hover:bg-red-50 hover:text-red-500'
-            }`}
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsWishlisted(!isWishlisted);
-            }}
-          >
-            <Heart 
-              size={16} 
-              className={`sm:w-[18px] sm:h-[18px] transition-all duration-200 ${isWishlisted ? 'fill-current' : ''}`}
-            />
-          </button>
-        </div>
 
         {/* Image Navigation - Always visible on mobile, hover on desktop */}
         {productImages.length > 1 && (
