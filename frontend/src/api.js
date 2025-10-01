@@ -138,13 +138,14 @@ async function request(path, opts = {}) {
 // export request so other modules can call it directly for admin actions
 export { request }
 
-export const productsList = async (opts = {}) => {
-  const cacheKey = 'productsList'
+export const productsList = async (queryString = '', opts = {}) => {
+  const url = queryString ? `/products?${queryString}` : '/products'
+  const cacheKey = `productsList_${queryString}`
   if (!opts.force) {
     const cached = cacheGet(cacheKey)
     if (cached) return cached
   }
-  const res = await request('/products')
+  const res = await request(url)
   const payload = (res && res.data) ? res.data : res
   cacheSet(cacheKey, payload, opts.ttl || 30)
   return payload

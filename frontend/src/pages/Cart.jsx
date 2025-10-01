@@ -7,7 +7,7 @@ import { Trash2, Plus, Minus, Truck, Shield, RotateCcw, Phone, Tag, ArrowLeft, L
 import toast from 'react-hot-toast'
 
 export default function Cart() {
-  const { cart, refresh, setCart } = useCart()
+  const { cart, refresh, setCart, removeItemOptimistic } = useCart()
   const [qtyUpdatingItems, setQtyUpdatingItems] = useState(new Set())
   const [removingItems, setRemovingItems] = useState(new Set())
   // Timers for delayed spinners to avoid brief flicker for fast requests
@@ -17,29 +17,42 @@ export default function Cart() {
   const [couponError, setCouponError] = useState('')
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false)
 
-  // Calculate cart totals (support per-variant tax_rate, fallback to product.tax_rate)
-  const subtotal = cart.items?.reduce((sum, item) => sum + (Number(item.price_at_add || 0) * Number(item.qty || 0)), 0) || 0
+  // Calculate cart totals (treat price_at_add as tax-inclusive)
   const discount = appliedCoupon?.discount_amount || 0
-  const shipping = subtotal > 500 ? 0 : 50
 
-  // Build a tax breakdown by rate so we can show per-rate lines in order summary
-  const taxBreakdown = (cart.items || []).reduce((acc, item) => {
+  // helper: normalize tax percent (0.18 -> 18)
+  const getTaxPercent = (item) => {
+    const raw = (item?.variant?.tax_rate ?? item?.product?.tax_rate ?? item?.tax_rate ?? item?.tax_percent ?? item?.tax) ?? null
+    if (raw === null || typeof raw === 'undefined') return 0
+    const num = Number(raw)
+    if (Number.isNaN(num)) return 0
+    return (num > 0 && num < 1) ? num * 100 : num
+  }
+
+  // For tax-inclusive price: base = round((price * qty) / (1 + r/100)), tax = amount - base
+  const totals = (cart.items || []).reduce((acc, item) => {
     const qty = Number(item.qty || 0)
     const price = Number(item.price_at_add || 0)
-    const variantTax = item.variant?.tax_rate ?? item.product?.tax_rate ?? 0
-    const rate = Number(variantTax || 0)
-    const amt = (price * qty) * (rate / 100)
-    const key = String(rate)
-    acc[key] = (acc[key] || 0) + amt
+    const amount = price * qty
+    const rate = getTaxPercent(item)
+    const base = rate ? Math.round(amount / (1 + (rate/100))) : Math.round(amount)
+    const taxAmt = amount - base
+    acc.subtotal += base
+    acc.tax += taxAmt
+    acc.total += amount
     return acc
-  }, {})
+  }, { subtotal: 0, tax: 0, total: 0 })
 
-  const tax = Object.values(taxBreakdown).reduce((s, v) => s + v, 0)
-  const total = subtotal - discount + shipping + tax
+  const subtotal = totals.subtotal
+  const tax = totals.tax
+  // shipping policy: free over 500 (on subtotal)
   const freeShippingThreshold = 500
+  const shippingAmount = subtotal > freeShippingThreshold ? 0 : 50
+  const shippingDisplay = shippingAmount
+  const shipping = shippingAmount
+  const total = subtotal - discount + shipping + tax
   const progressToFreeShipping = Math.min((subtotal / freeShippingThreshold) * 100, 100)
 
-  const { removeItemOptimistic } = useCart()
 
   // Helper: group cart items by variant id when present, otherwise by product id
   const groupedItems = (function buildGroups(){
@@ -79,8 +92,11 @@ export default function Cart() {
   const productTaxLines = groupedItems.map(g => {
     const item = g.items[0]
     const qty = Number(g.qty || 0)
-    const rate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? 0)
-    const amt = (Number(item.price_at_add || 0) * qty) * (rate / 100)
+    const rate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? item.tax_rate ?? 0)
+    const ratePercent = (rate > 0 && rate < 1) ? rate * 100 : rate
+    const amount = Number(item.price_at_add || 0) * qty
+    const base = ratePercent ? Math.round(amount / (1 + (ratePercent/100))) : Math.round(amount)
+    const amt = amount - base
     // include variant label when available
     let label = getProductTitle(item)
     try{
@@ -89,6 +105,19 @@ export default function Cart() {
     }catch(e){}
     return { key: g.key, label, qty, rate, amt }
   })
+
+  // Build a tax breakdown keyed by normalized rate percent -> amount
+  const taxBreakdown = groupedItems.reduce((acc, g) => {
+    const item = g.items[0]
+    const qty = Number(g.qty || 0)
+    const rate = getTaxPercent(item)
+    const amount = Number(item.price_at_add || 0) * qty
+    const base = rate ? Math.round(amount / (1 + (rate/100))) : Math.round(amount)
+    const taxAmt = amount - base
+    const key = String(rate || 0)
+    acc[key] = (acc[key] || 0) + taxAmt
+    return acc
+  }, {})
 
   // Helper: derive a sensible stock number for an item from multiple possible fields
   const getItemStock = (item) => {
@@ -622,7 +651,7 @@ export default function Cart() {
         <div className="lg:hidden mb-6">
           <div className="bg-white rounded-xl shadow-sm p-6">
             <h1 className="text-2xl font-bold text-gray-900 mb-2">
-              Shopping Cart ({cart.items.length} {cart.items.length === 1 ? 'item' : 'items'})
+              Shopping Cart ({(cart?.items?.length || 0)} {(cart?.items?.length || 0) === 1 ? 'item' : 'items'})
             </h1>
             <div className="flex items-center text-sm text-gray-600">
               <Truck size={16} className="mr-1" />
@@ -638,7 +667,7 @@ export default function Cart() {
             <div className="hidden lg:block bg-white rounded-xl shadow-sm p-6 mb-6">
               <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold text-gray-900">
-                  Shopping Cart ({cart.items.length} {cart.items.length === 1 ? 'item' : 'items'})
+                  Shopping Cart ({(cart?.items?.length || 0)} {(cart?.items?.length || 0) === 1 ? 'item' : 'items'})
                 </h1>
                 <Link 
                   to="/products" 
@@ -652,7 +681,7 @@ export default function Cart() {
 
             {/* Cart Items List */}
             <div className="space-y-4">
-              {groupedItems.map(group => {
+              {(groupedItems || []).map(group => {
                 const item = group.items[0]
                 const displayQty = group.qty
                 const key = group.key
@@ -710,19 +739,22 @@ export default function Cart() {
 
                         {/* Price - Mobile */}
                         <div className="sm:hidden mb-3">
-                          <div className="text-xl font-bold text-gray-900">
-                            ₹{(item.price_at_add * displayQty).toLocaleString()}
-                          </div>
-                          <div className="text-sm text-gray-600">
-                            ₹{item.price_at_add.toLocaleString()} each
-                          </div>
-                          {/* Per-item tax (uses variant.tax_rate when available, falls back to product.tax_rate) */}
                           {(() => {
-                            const itemRate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? 0)
-                            const itemTaxAmount = ((Number(item.price_at_add || 0) * Number(displayQty || 0)) * (itemRate / 100))
-                            if (itemRate <= 0) return null
+                            const itemRateRaw = item.variant?.tax_rate ?? item.product?.tax_rate ?? item.tax_rate ?? item.tax_percent ?? 0
+                            const itemRateNum = Number(itemRateRaw)
+                            const itemRate = (itemRateNum > 0 && itemRateNum < 1) ? itemRateNum * 100 : itemRateNum
+                            const amount = Number(item.price_at_add || 0) * displayQty
+                            const baseTotal = itemRate ? Math.round(amount / (1 + (itemRate/100))) : Math.round(amount)
+                            const itemTaxAmount = amount - baseTotal
+                            const unitExcl = displayQty ? Math.round(baseTotal / displayQty) : Math.round(baseTotal)
                             return (
-                              <div className="text-sm text-gray-600 mt-1">Tax: ₹{itemTaxAmount.toFixed(2)} ({itemRate}%)</div>
+                              <div>
+                                <div className="text-xl font-bold text-gray-900">₹{amount.toLocaleString()}</div>
+                                <div className="text-sm text-gray-600">₹{unitExcl.toLocaleString()} each</div>
+                                {itemTaxAmount > 0 && (
+                                  <div className="text-sm text-gray-600 mt-1">Tax: ₹{itemTaxAmount.toFixed(0)} ({itemRate}%)</div>
+                                )}
+                              </div>
                             )
                           })()}
                         </div>
@@ -739,19 +771,22 @@ export default function Cart() {
                       {/* Price & Actions - Desktop */}
                       <div className="hidden sm:flex flex-col items-end justify-between min-w-[140px]">
                           <div className="text-right">
-                          <div className="text-xl font-bold text-gray-900 mb-1">
-                            ₹{(item.price_at_add * displayQty).toLocaleString()}
-                          </div>
-                          <div className="text-sm text-gray-600">
-                            ₹{item.price_at_add.toLocaleString()} each
-                          </div>
-                          {/* Per-item tax (desktop) */}
                           {(() => {
-                            const itemRate = Number(item.variant?.tax_rate ?? item.product?.tax_rate ?? 0)
-                            const itemTaxAmount = ((Number(item.price_at_add || 0) * Number(displayQty || 0)) * (itemRate / 100))
-                            if (itemRate <= 0) return null
+                            const itemRateRaw = item.variant?.tax_rate ?? item.product?.tax_rate ?? item.tax_rate ?? item.tax_percent ?? 0
+                            const itemRateNum = Number(itemRateRaw)
+                            const itemRate = (itemRateNum > 0 && itemRateNum < 1) ? itemRateNum * 100 : itemRateNum
+                            const amount = Number(item.price_at_add || 0) * displayQty
+                            const baseTotal = itemRate ? Math.round(amount / (1 + (itemRate/100))) : Math.round(amount)
+                            const itemTaxAmount = amount - baseTotal
+                            const unitExcl = displayQty ? Math.round(baseTotal / displayQty) : Math.round(baseTotal)
                             return (
-                              <div className="text-sm text-gray-600 mt-1">Tax: ₹{itemTaxAmount.toFixed(2)} ({itemRate}%)</div>
+                              <div>
+                                <div className="text-xl font-bold text-gray-900 mb-1">₹{amount.toLocaleString()}</div>
+                                <div className="text-sm text-gray-600">₹{unitExcl.toLocaleString()} each</div>
+                                {itemTaxAmount > 0 && (
+                                  <div className="text-sm text-gray-600 mt-1">Tax: ₹{itemTaxAmount.toFixed(0)} ({itemRate}%)</div>
+                                )}
+                              </div>
                             )
                           })()}
                         </div>

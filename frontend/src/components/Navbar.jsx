@@ -88,9 +88,8 @@ export default function Navbar() {
           )}
 
           {user ? (
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-gray-700">Hi, {user.name}</span>
-              <button onClick={logout} className="px-3 py-1 bg-gray-100 rounded">Logout</button>
+            <div className="relative">
+              <ProfileMenu user={user} onLogout={logout} />
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -184,5 +183,43 @@ function CartNav(){
         <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">{totalQty}</span>
       )}
     </Link>
+  )
+}
+
+function ProfileMenu({ user, onLogout }){
+  const [open, setOpen] = useState(false)
+
+  // close on outside click
+  React.useEffect(()=>{
+    const h = (e)=>{
+      const tgt = e.target
+      if (!tgt) return
+      const root = document.getElementById('profile-menu-root')
+      if (!root) return
+      if (!root.contains(tgt)) setOpen(false)
+    }
+    document.addEventListener('click', h)
+    return ()=> document.removeEventListener('click', h)
+  }, [])
+
+  const displayName = user?.name || user?.full_name || user?.email || 'Account'
+
+  return (
+    <div id="profile-menu-root" className="relative">
+      <button onClick={()=>setOpen(v=>!v)} className="flex items-center gap-2 px-3 py-1 rounded hover:bg-gray-100 focus:outline-none">
+        <div className="w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-semibold">{(user && user.name && user.name[0]) ? user.name[0].toUpperCase() : 'A'}</div>
+        <span className="hidden sm:inline text-sm text-gray-700">{displayName}</span>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded shadow-lg z-50">
+          <Link to="/account" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</Link>
+          <Link to="/account/addresses" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Addresses</Link>
+          <Link to="/orders" className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Orders</Link>
+          <div className="border-t" />
+          <button onClick={()=>{ setOpen(false); onLogout && onLogout() }} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
+        </div>
+      )}
+    </div>
   )
 }

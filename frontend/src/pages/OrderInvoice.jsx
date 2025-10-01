@@ -109,6 +109,26 @@ const formatCurrency = (n) => {
   return `₹${v.toLocaleString(undefined)}`
 }
 
+// normalize tax percent (accepts 0.18 or 18 -> returns 18)
+const getTaxPercent = (itemOrRate) => {
+  if (itemOrRate == null) return null
+  // if passed an item object
+  let raw = null
+  if (typeof itemOrRate === 'object') {
+    const item = itemOrRate
+    if (typeof item.tax_rate !== 'undefined' && item.tax_rate !== null) raw = item.tax_rate
+    else if (typeof item.tax_percent !== 'undefined' && item.tax_percent !== null) raw = item.tax_percent
+    else if (typeof item.taxRate !== 'undefined' && item.taxRate !== null) raw = item.taxRate
+    else if (typeof item.tax === 'number') raw = item.tax
+  } else {
+    raw = itemOrRate
+  }
+  if (raw === null || typeof raw === 'undefined') return null
+  const num = Number(raw)
+  if (Number.isNaN(num)) return null
+  return (num > 0 && num < 1) ? num * 100 : num
+}
+
 // Simple Error Boundary to catch rendering/runtime errors inside the invoice
 class InvoiceErrorBoundary extends React.Component {
   constructor(props) {
@@ -143,11 +163,15 @@ class InvoiceErrorBoundary extends React.Component {
                 <div className="font-medium text-sm text-gray-900 mb-1">Error:</div>
                 <div className="break-words">{String(this.state.error.message || this.state.error)}</div>
                 {this.state.info?.componentStack && (
-                  <details className="mt-2 text-xs text-gray-700">
-                    <summary className="cursor-pointer text-xs text-gray-800">Show stack</summary>
-                    <pre className="whitespace-pre-wrap mt-2 text-xs">{this.state.info.componentStack}</pre>
-                  </details>
+                  <div className="mt-2 text-xs text-gray-700">
+                    <div className="font-medium text-xs text-gray-900 mb-1">Stack trace</div>
+                    <pre className="whitespace-pre-wrap mt-2 text-xs bg-gray-50 p-2 rounded border border-gray-100">{this.state.info.componentStack}</pre>
+                  </div>
                 )}
+                <div className="mt-2 text-xs text-gray-700">
+                  <div className="font-medium text-xs text-gray-900 mb-1">Error JSON</div>
+                  <pre className="whitespace-pre-wrap mt-1 text-xs bg-gray-50 p-2 rounded border border-gray-100">{JSON.stringify({ message: String(this.state.error?.message || this.state.error), stack: this.state.info?.componentStack }, null, 2)}</pre>
+                </div>
               </div>
             )}
             <div className="flex items-center justify-center gap-3">
@@ -159,12 +183,18 @@ class InvoiceErrorBoundary extends React.Component {
               </button>
               <button
                 onClick={async () => {
-                  const payload = { error: String(this.state.error), stack: this.state.info?.componentStack }
+                  const payload = { message: String(this.state.error?.message || this.state.error), stack: this.state.info?.componentStack }
                   try {
-                    await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
-                    alert('Error details copied to clipboard')
+                    if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+                      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+                      alert('Error details copied to clipboard')
+                    } else {
+                      // fallback: open a prompt with the JSON so user can copy manually
+                      const txt = JSON.stringify(payload, null, 2)
+                      window.prompt('Copy error details', txt)
+                    }
                   } catch (e) {
-                    alert('Unable to copy to clipboard')
+                    try { window.prompt('Copy error details', JSON.stringify(payload, null, 2)) } catch (_) { alert('Unable to copy error details') }
                   }
                 }}
                 className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors text-sm"
@@ -338,11 +368,31 @@ const OrderItemsTable = ({ items, forceDesktop = false, compact = false }) => {
             </thead>
             <tbody className="bg-white odd:bg-white even:bg-gray-50">
               {items.map((item, index) => {
-                const unitPrice = item.unit_price || item.price || item.price_at_add || 0
-                const quantity = item.qty || 1
+                const unitPrice = Number(item.unit_price || item.price || item.price_at_add || 0)
+                const quantity = Number(item.qty || item.quantity || item.qty || 1)
                 const amount = unitPrice * quantity
                 const variantDisplay = getVariantDisplay(item)
-                const taxAmount = (typeof item.tax_amount !== 'undefined') ? item.tax_amount : (typeof item.tax_rate !== 'undefined' ? Math.round(amount * (Number(item.tax_rate || 0)/100)) : 0)
+
+                // compute tax and exclusive unit based on line total
+                let taxAmount = 0
+                let displayUnit = unitPrice
+                if (typeof item.tax_amount !== 'undefined') {
+                  taxAmount = Number(item.tax_amount)
+                  // infer display unit from amount and quantity
+                  const baseTotal = Math.round((amount - taxAmount))
+                  displayUnit = quantity ? Math.round(baseTotal / quantity) : unitPrice
+                } else {
+                  const ratePercent = getTaxPercent(item)
+                  if (ratePercent !== null && ratePercent !== undefined) {
+                    // base total = round(amount / (1 + r/100))
+                    const baseTotal = Math.round(amount / (1 + (ratePercent/100)))
+                    taxAmount = amount - baseTotal
+                    displayUnit = quantity ? Math.round(baseTotal / quantity) : unitPrice
+                  } else {
+                    taxAmount = 0
+                    displayUnit = unitPrice
+                  }
+                }
 
                 return (
                   <tr key={index} className="align-top">
@@ -356,7 +406,7 @@ const OrderItemsTable = ({ items, forceDesktop = false, compact = false }) => {
                     </td>
                     <td className={`${compact ? 'px-2 py-1' : 'px-3 py-2'} text-gray-700 align-top`}>{item.sku || '—'}</td>
                     <td className={`${compact ? 'px-2 py-1' : 'px-3 py-2'} text-center text-gray-700 font-medium align-top`}>{quantity}</td>
-                    <td className={`${compact ? 'px-2 py-1' : 'px-3 py-2'} text-right text-gray-700 align-top`}>{formatCurrency(unitPrice)}</td>
+                    <td className={`${compact ? 'px-2 py-1' : 'px-3 py-2'} text-right text-gray-700 align-top`}>{formatCurrency(displayUnit)}</td>
                     <td className={`${compact ? 'px-2 py-1' : 'px-3 py-2'} text-right text-gray-700 align-top`}>{taxAmount ? formatCurrency(taxAmount) : '—'}</td>
                     <td className={`${compact ? 'px-2 py-1' : 'px-3 py-2'} text-right font-semibold text-gray-900 align-top`}>{formatCurrency(amount)}</td>
                   </tr>

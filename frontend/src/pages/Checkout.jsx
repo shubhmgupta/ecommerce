@@ -30,11 +30,32 @@ export default function Checkout(){
   const [agree, setAgree] = useState(true)
   const [appliedCoupon, setAppliedCoupon] = useState(null)
 
-  const subtotal = useMemo(()=> cart.items?.reduce((s,i)=> s + (Number(i.price_at_add||0) * Number(i.qty||0)),0) || 0, [cart.items])
-  const shipping = subtotal > 500 ? 0 : 50
-  const tax = useMemo(()=> (cart.items || []).reduce((acc,i)=> acc + ((Number(i.price_at_add||0) * Number(i.qty||0)) * (Number(i.variant?.tax_rate ?? i.product?.tax_rate ?? 0)/100)), 0), [cart.items])
   const discount = appliedCoupon?.discount_amount || 0
-  const total = subtotal - discount + shipping + tax
+
+  const getTaxPercent = (item) => {
+    const raw = (item?.variant?.tax_rate ?? item?.product?.tax_rate ?? item?.tax_rate ?? item?.tax_percent ?? item?.tax) ?? 0
+    const num = Number(raw)
+    if (Number.isNaN(num)) return 0
+    return (num > 0 && num < 1) ? num * 100 : num
+  }
+
+  const { subtotal, tax, total } = useMemo(() => {
+    const t = (cart.items || []).reduce((acc, i) => {
+      const qty = Number(i.qty || 0)
+      const price = Number(i.price_at_add || 0)
+      const amount = price * qty
+      const rate = getTaxPercent(i)
+      const base = rate ? Math.round(amount / (1 + (rate/100))) : Math.round(amount)
+      const taxAmt = amount - base
+      acc.subtotal += base
+      acc.tax += taxAmt
+      acc.total += amount
+      return acc
+    }, { subtotal: 0, tax: 0, total: 0 })
+    const shipping = t.subtotal > 500 ? 0 : 50
+    const grand = t.subtotal - (appliedCoupon?.discount_amount || 0) + shipping + t.tax
+    return { subtotal: t.subtotal, tax: t.tax, total: grand }
+  }, [cart.items, appliedCoupon])
 
   // Small helper: resolve image url (prefix API base if relative)
   const resolveImageUrl = (item) => {
@@ -294,7 +315,7 @@ export default function Checkout(){
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <Breadcrumb items={[{ label: 'Home', to:'/' }, { label: 'Cart', to: '/cart' }, { label: 'Checkout' }]} />
 
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div className="mt-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Left: Form */}
           <div className="lg:col-span-2 bg-white rounded-xl shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
@@ -410,7 +431,7 @@ export default function Checkout(){
           </div>
 
           {/* Right: Order Summary */}
-          <aside className="bg-white rounded-xl shadow-sm p-6">
+          <aside className="bg-white rounded-xl shadow-sm p-4 sm:p-6 lg:col-span-2 lg:sticky lg:top-6">
             <h3 className="text-lg font-medium mb-4">Order Summary</h3>
             <div className="space-y-3">
               {cart.items && cart.items.map(it=> (
@@ -424,12 +445,30 @@ export default function Checkout(){
                       const label = getAttributeSummary(it)
                       return label ? <div className="text-xs text-gray-600">{label}</div> : null
                     })()}
-                    <div className="mt-1 text-sm text-gray-700">Price: ₹{(it.price_at_add||0).toLocaleString()} × {it.qty}</div>
                     {(() => {
-                      const rate = Number(it.variant?.tax_rate ?? it.product?.tax_rate ?? it.tax_rate ?? 0)
-                      const amt = ((Number(it.price_at_add||0) * Number(it.qty||0)) * (rate/100))
-                      if (rate <= 0) return null
-                      return <div className="text-xs text-gray-600 mt-1">Tax: ₹{amt.toFixed(2)} ({rate}%)</div>
+                      const qty = Number(it.qty || 0)
+                      const price = Number(it.price_at_add || 0)
+                      const amount = price * qty
+                      const rateRaw = Number(it.variant?.tax_rate ?? it.product?.tax_rate ?? it.tax_rate ?? it.tax_percent ?? 0)
+                      const rate = (rateRaw > 0 && rateRaw < 1) ? rateRaw * 100 : rateRaw
+                      const baseTotal = rate ? Math.round(amount / (1 + (rate/100))) : Math.round(amount)
+                      const taxAmt = amount - baseTotal
+                      const unitExcl = qty ? Math.round(baseTotal / qty) : Math.round(baseTotal)
+                      return (
+                        <div>
+                          <div className="mt-1 text-sm text-gray-700 flex items-center gap-2">
+                            <span className="text-xs text-gray-600">Qty: {qty}</span>
+                            <span>Price: ₹{unitExcl.toLocaleString()} each</span>
+                            <span className="text-sm text-gray-600">×{qty} = ₹{amount.toLocaleString()}</span>
+                          </div>
+                          {taxAmt > 0 && (() => {
+                            const perUnitTax = qty ? Math.round(taxAmt / qty) : 0
+                            return (
+                              <div className="text-xs text-gray-600 mt-1">Tax: ₹{perUnitTax.toLocaleString()} each (₹{taxAmt.toLocaleString()} total) ({rate}%)</div>
+                            )
+                          })()}
+                        </div>
+                      )
                     })()}
                   </div>
                   <div className="text-sm font-semibold">₹{((it.price_at_add||0)* (it.qty||1)).toLocaleString()}</div>
@@ -445,8 +484,8 @@ export default function Checkout(){
                   <span className="text-green-600">-₹{Number(discount).toLocaleString()}</span>
                 </div>
               ) : null}
-              <div className="flex justify-between text-gray-600"> <span>Shipping</span><span>{shipping===0? 'FREE' : `₹${shipping}`}</span></div>
-              <div className="flex justify-between text-gray-600"> <span>Tax</span><span>₹{tax.toFixed(2)}</span></div>
+              <div className="flex justify-between text-gray-600"> <span>Shipping</span><span>{(subtotal > 500) ? 'FREE' : '₹50'}</span></div>
+              <div className="flex justify-between text-gray-600"> <span>Tax</span><span>₹{tax.toLocaleString()}</span></div>
               <div className="flex justify-between font-semibold text-gray-900 pt-2 border-t"> <span>Total</span><span>₹{total.toLocaleString()}</span></div>
             </div>
           </aside>

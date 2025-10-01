@@ -130,9 +130,9 @@ const OrderCard = ({ order }) => {
             </div>
             <div>
               <div className="flex items-center gap-3 flex-wrap">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <Link to={`/orders/${id}`} className="text-lg font-semibold text-gray-900 hover:underline">
                   Order #{displayNumber}
-                </h3>
+                </Link>
                 <StatusBadge status={status} />
               </div>
               <div className="flex items-center gap-4 mt-2 text-sm text-gray-600 flex-wrap">
@@ -151,6 +151,9 @@ const OrderCard = ({ order }) => {
           </div>
           
           <div className="flex items-center gap-3 self-stretch sm:self-auto">
+            <Link to={`/orders/${id}`} className="inline-flex items-center gap-2 px-3 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium">
+              View
+            </Link>
             <button
                 onClick={async (e) => {
                   e.preventDefault()

@@ -1,6 +1,7 @@
 import './App.css'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
+import Home from './pages/Home'
 import Products from './pages/Products'
 import Categories from './pages/Categories'
 import ProductDetail from './pages/ProductDetail'
@@ -86,7 +87,8 @@ function InnerApp(){
         // public site routes centered
         <main className="app-main max-w-6xl mx-auto">
           <Routes>
-            <Route path="/" element={<Products />} />
+            <Route path="/" element={<Home />} />
+            <Route path="/products" element={<Products />} />
             <Route path="/categories" element={<Categories />} />
             <Route path="/products/:id" element={<ProductDetail />} />
             <Route path="/cart" element={<ErrorBoundary><Cart /></ErrorBoundary>} />

@@ -1,13 +1,46 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Heart, ShoppingCart, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext'
 // ...existing code...
 import { useNavigate } from 'react-router-dom'
 
+// Custom hook for intersection observer
+const useIntersectionObserver = (options = {}) => {
+  const [isIntersecting, setIsIntersecting] = useState(false);
+  const [hasIntersected, setHasIntersected] = useState(false);
+  const ref = useRef();
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsIntersecting(entry.isIntersecting);
+      if (entry.isIntersecting && !hasIntersected) {
+        setHasIntersected(true);
+      }
+    }, {
+      threshold: 0.1,
+      rootMargin: '50px',
+      ...options,
+    });
+
+    if (ref.current) {
+      observer.observe(ref.current);
+    }
+
+    return () => observer.disconnect();
+  }, [hasIntersected, options]);
+
+  return [ref, isIntersecting, hasIntersected];
+};
+
 const ProductCard = ({ product }) => { 
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  
+  // Use intersection observer for lazy loading
+  const [cardRef, isIntersecting, hasIntersected] = useIntersectionObserver();
 
   const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -178,13 +211,49 @@ const ProductCard = ({ product }) => {
   const productLink = product.slug ? `/products/${product.slug}` : `/products/${product.product_id}`
 
   return (
-    <div className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 border border-gray-100 group">
+    <div 
+      ref={cardRef} 
+      className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-all duration-300 border border-gray-100 group flex flex-col h-full"
+    >
       <div className="relative overflow-hidden aspect-square">
-        <img 
-          src={productImages[currentImageIndex]} 
-          alt={product.name}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
+        {/* Skeleton background for loading state */}
+        {!imageLoaded && (
+          <div className="w-full h-full bg-gray-200 animate-pulse flex items-center justify-center">
+            <div className="text-gray-400">
+              <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
+              </svg>
+            </div>
+          </div>
+        )}
+        
+        {hasIntersected && (
+          <img 
+            src={productImages[currentImageIndex]} 
+            alt={product.name}
+            className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${
+              imageLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
+            loading="lazy"
+            onLoad={() => setImageLoaded(true)}
+            onError={() => {
+              setImageError(true);
+              setImageLoaded(true);
+            }}
+          />
+        )}
+        
+        {/* Error state */}
+        {imageError && (
+          <div className="absolute inset-0 bg-gray-100 flex items-center justify-center">
+            <div className="text-gray-400 text-center">
+              <svg className="w-8 h-8 mx-auto mb-2" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+              </svg>
+              <span className="text-xs">Image unavailable</span>
+            </div>
+          </div>
+        )}
         {discountText && (
           <div className="absolute top-3 left-3 bg-gradient-to-r from-orange-500 to-pink-500 text-white px-3 py-1 rounded-full text-sm font-extrabold shadow-lg transform -rotate-2">
             {discountText}
@@ -236,9 +305,9 @@ const ProductCard = ({ product }) => {
           </div>
         )}
       </div>
-  <div className="p-4">
+  <div className="p-3 sm:p-4 flex flex-col h-full">
         <Link to={productLink}>
-          <h3 className="font-semibold text-gray-800 mb-1 line-clamp-1 hover:text-blue-600 transition-colors underline hover:no-underline">
+          <h3 className="font-semibold text-gray-800 mb-1 text-sm sm:text-base line-clamp-1 hover:text-blue-600 transition-colors underline hover:no-underline">
             {product.name}
           </h3>
         </Link>
@@ -249,8 +318,8 @@ const ProductCard = ({ product }) => {
               <Star 
                 key={i}
                 size={14}
-                className={`$
-                  {i < Math.floor(rating) 
+                className={`${
+                  i < Math.floor(rating) 
                     ? 'text-yellow-400 fill-current' 
                     : 'text-gray-300'
                 }`}
@@ -261,58 +330,55 @@ const ProductCard = ({ product }) => {
             ({rating.toFixed(1)}) • {reviewCount} reviews
           </span>
         </div>
-        <p className="text-sm text-gray-600 mb-3 line-clamp-2">{product.description}</p>
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-end gap-2">
-            <span className={`text-xl font-bold ${avail > 0 ? 'text-gray-900' : 'text-gray-500'}`}>
+        <p className="text-xs sm:text-sm text-gray-600 mb-2 sm:mb-3 line-clamp-2 flex-grow">{product.description}</p>
+        <div className="flex items-center justify-between mb-2 sm:mb-3">
+          <div className="flex items-end gap-1 sm:gap-2">
+            <span className={`text-lg sm:text-xl font-bold ${avail > 0 ? 'text-gray-900' : 'text-gray-500'}`}>
               ₹{formatPrice(displayPriceVal)}
             </span>
             {originalPriceVal && Number(originalPriceVal) > Number(displayPriceVal) && (
-              <span className="text-sm text-gray-500 line-through">
+              <span className="text-xs sm:text-sm text-gray-500 line-through">
                 ₹{formatPrice(originalPriceVal)}
               </span>
             )}
           </div>
           {avail > 0 ? (
-            <span className="bg-emerald-100 text-emerald-800 text-xs px-2 py-1 rounded-full font-semibold">In Stock</span>
+            <span className="bg-emerald-100 text-emerald-800 text-xs px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full font-semibold">In Stock</span>
           ) : (
-            <span className="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full font-semibold">Out of Stock</span>
+            <span className="bg-red-100 text-red-800 text-xs px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full font-semibold">Out of Stock</span>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-3 items-center sm:grid-cols-2 grid-cols-1">
-          <div className="col-span-1">
-            {/* Quantity control / add-to-cart fills left half */}
-            <QuantityControl product={product} cart={cart} refresh={refresh} selectedVariant={selectedVariant} availableStock={avail} />
-          </div>
-          <div className="col-span-1">
-            <button
-              onClick={async () => {
-                const avail = selectedVariant ? Number(selectedVariant.stock ?? selectedVariant.qty ?? selectedVariant.quantity ?? selectedVariant.inventory ?? selectedVariant.inventory_qty ?? 0) : Number(product.stock ?? 0)
-                if (avail <= 0) return
-                // add one and go to cart
+        <div className="space-y-2 mt-auto">
+          {/* Quantity control / add-to-cart */}
+          <QuantityControl product={product} cart={cart} refresh={refresh} selectedVariant={selectedVariant} availableStock={avail} />
+          
+          <button
+            onClick={async () => {
+              const avail = selectedVariant ? Number(selectedVariant.stock ?? selectedVariant.qty ?? selectedVariant.quantity ?? selectedVariant.inventory ?? selectedVariant.inventory_qty ?? 0) : Number(product.stock ?? 0)
+              if (avail <= 0) return
+              // add one and go to cart
+              try {
+                const payload = selectedVariant && selectedVariant.variant_id ? { product_id: product.product_id, variant_id: selectedVariant.variant_id, qty: 1, price_at_add: selectedVariant.price ?? selectedVariant.final_price ?? product.base_price } : { product_id: product.product_id, qty: 1, price_at_add: selectedVariant ? (selectedVariant.price ?? selectedVariant.final_price ?? product.base_price) : product.base_price }
+                // optimistic add for snappier UX (context handles server vs guest)
                 try {
-                  const payload = selectedVariant && selectedVariant.variant_id ? { product_id: product.product_id, variant_id: selectedVariant.variant_id, qty: 1, price_at_add: selectedVariant.price ?? selectedVariant.final_price ?? product.base_price } : { product_id: product.product_id, qty: 1, price_at_add: selectedVariant ? (selectedVariant.price ?? selectedVariant.final_price ?? product.base_price) : product.base_price }
-                  // optimistic add for snappier UX (context handles server vs guest)
-                  try {
-                    await addItemOptimistic(payload)
-                  } catch (e) {
-                    console.error('Buy now add failed', e)
-                  }
-                  navigate('/cart')
+                  await addItemOptimistic(payload)
                 } catch (e) {
-                  console.error('Buy now failed', e)
+                  console.error('Buy now add failed', e)
                 }
-              }}
-              disabled={avail <= 0}
-              className={`w-full py-3 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 text-sm font-semibold ${
-                avail > 0
-                  ? 'bg-orange-600 text-white hover:bg-orange-700 shadow-md'
-                  : 'bg-gray-200 text-gray-500'
-              }`}
-            >
-              Buy Now
-            </button>
-          </div>
+                navigate('/cart')
+              } catch (e) {
+                console.error('Buy now failed', e)
+              }
+            }}
+            disabled={avail <= 0}
+            className={`w-full py-2 sm:py-2.5 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold ${
+              avail > 0
+                ? 'bg-orange-600 text-white hover:bg-orange-700 shadow-md'
+                : 'bg-gray-200 text-gray-500'
+            }`}
+          >
+            Buy Now
+          </button>
         </div>
       
       </div>
@@ -320,9 +386,9 @@ const ProductCard = ({ product }) => {
   );
 };
 
-export default ProductCard;
+export default React.memo(ProductCard);
 
-function QuantityControl({ product, cart, refresh, selectedVariant, availableStock, compact }){
+const QuantityControl = React.memo(function QuantityControl({ product, cart, refresh, selectedVariant, availableStock, compact }){
   const [loading, setLoading] = useState(false)
   const qtyInCart = (cart && cart.items) ? (cart.items.reduce((s,it)=> s + ((it.product_id === product.product_id && (selectedVariant ? (it.variant_id === selectedVariant.variant_id) : true)) ? (it.qty||it.quantity||0) : 0), 0)) : 0
 
@@ -372,10 +438,10 @@ function QuantityControl({ product, cart, refresh, selectedVariant, availableSto
     }
     return (
       // keep the same size/color shape as the original Add to Cart button
-      <div className="w-full py-2 rounded-lg bg-orange-600 text-white hover:bg-orange-700 flex items-center justify-center gap-4">
-        <button onClick={removeOne} disabled={loading} className="px-3 py-1 rounded bg-white bg-opacity-10 hover:bg-opacity-20">-</button>
-        <div className="px-3 py-1">{qtyInCart}</div>
-        <button onClick={addOne} disabled={loading} className="px-3 py-1 rounded bg-white bg-opacity-10 hover:bg-opacity-20">+</button>
+      <div className="w-full py-1.5 sm:py-2 rounded-lg bg-orange-600 text-white hover:bg-orange-700 flex items-center justify-center gap-2 sm:gap-4">
+        <button onClick={removeOne} disabled={loading} className="px-2 sm:px-3 py-0.5 sm:py-1 rounded bg-white bg-opacity-10 hover:bg-opacity-20 text-sm">-</button>
+        <div className="px-2 sm:px-3 py-0.5 sm:py-1 text-sm">{qtyInCart}</div>
+        <button onClick={addOne} disabled={loading} className="px-2 sm:px-3 py-0.5 sm:py-1 rounded bg-white bg-opacity-10 hover:bg-opacity-20 text-sm">+</button>
       </div>
     )
   }
@@ -387,6 +453,16 @@ function QuantityControl({ product, cart, refresh, selectedVariant, availableSto
   }
 
   return (
-    <button onClick={addOne} disabled={loading || availableStock <= 0} className="w-full py-2 rounded-lg bg-orange-600 text-white hover:bg-orange-700">{loading ? 'Adding...' : 'Add to Cart'}</button>
+    <button 
+      onClick={addOne} 
+      disabled={loading || availableStock <= 0} 
+      className={`w-full py-2 sm:py-2.5 rounded-lg transition-all duration-200 text-xs sm:text-sm font-semibold ${
+        availableStock > 0 
+          ? 'bg-orange-600 text-white hover:bg-orange-700' 
+          : 'bg-gray-200 text-gray-500'
+      }`}
+    >
+      {loading ? 'Adding...' : 'Add to Cart'}
+    </button>
   )
-}
+});
