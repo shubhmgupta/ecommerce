@@ -693,22 +693,22 @@ const ProductsHeader = React.memo(({
   }
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">All Products</h1>
-        <p className="text-gray-600 mt-1">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8">
+      <div className="flex-1">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">All Products</h1>
+        <p className="text-gray-600 mt-1 text-sm sm:text-base">
           {loading ? 'Loading...' : totalProducts > 0 ? `${totalProducts} product${totalProducts !== 1 ? 's' : ''} found` : 'No products found'}
         </p>
       </div>
       
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         {/* Sort Dropdown */}
         <div className="flex items-center gap-2">
-          <label className="text-sm font-medium text-gray-700">Sort by:</label>
+          <label className="text-sm font-medium text-gray-700 whitespace-nowrap">Sort by:</label>
           <select
             value={filters.sortBy}
             onChange={(e) => filters.setSortBy(e.target.value)}
-            className="px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+            className="flex-1 sm:flex-none px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
           >
             <option value="name">Name (A-Z)</option>
             <option value="name_desc">Name (Z-A)</option>
@@ -721,13 +721,13 @@ const ProductsHeader = React.memo(({
 
         {/* Active Filters Count & Clear Button (Desktop) */}
         {activeFiltersCount > 0 && (
-          <div className="hidden lg:flex items-center gap-2">
-            <span className="text-sm text-gray-600">
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="text-sm text-gray-600 whitespace-nowrap">
               {activeFiltersCount} filter{activeFiltersCount !== 1 ? 's' : ''} active
             </span>
             <button
               onClick={clearAllFilters}
-              className="text-sm text-orange-600 hover:text-orange-700 font-medium"
+              className="text-sm text-orange-600 hover:text-orange-700 font-medium whitespace-nowrap"
             >
               Clear all
             </button>
@@ -737,14 +737,24 @@ const ProductsHeader = React.memo(({
         {/* Mobile Filter Toggle */}
         <button
           onClick={onMobileFiltersToggle}
-          className="lg:hidden flex items-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors shadow-sm"
+          className="sm:hidden flex items-center justify-center gap-2 px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors shadow-sm"
         >
           <Filter size={20} />
-          Filters
+          <span>Filters</span>
           {activeFiltersCount > 0 && (
-            <span className="w-2 h-2 bg-white rounded-full ml-1"></span>
+            <span className="w-2 h-2 bg-white rounded-full"></span>
           )}
         </button>
+
+        {/* Mobile Clear Filters */}
+        {activeFiltersCount > 0 && (
+          <button
+            onClick={clearAllFilters}
+            className="sm:hidden text-sm text-orange-600 hover:text-orange-700 font-medium text-center py-1"
+          >
+            Clear all {activeFiltersCount} filter{activeFiltersCount !== 1 ? 's' : ''}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -803,21 +813,21 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
 
       {/* Filter Sidebar */}
       <aside className={`
-        bg-white rounded-xl shadow-sm border border-gray-100 p-8 h-fit
+        bg-white rounded-xl shadow-sm border border-gray-100 h-fit
         lg:w-80 xl:w-96
-        lg:sticky lg:top-4
+        lg:sticky lg:top-4 lg:p-8
         ${showMobileFilters 
-          ? 'fixed top-0 left-0 w-80 h-full z-50 overflow-y-auto lg:relative lg:h-fit' 
+          ? 'fixed top-0 left-0 right-0 sm:right-auto sm:w-80 md:w-96 h-full z-50 overflow-y-auto p-4 sm:p-6 lg:relative lg:h-fit lg:p-8' 
           : 'hidden lg:block'
         }
       `}>
         {/* Mobile Header */}
         {showMobileFilters && (
-          <div className="flex items-center justify-between mb-6 lg:hidden">
+          <div className="flex items-center justify-between mb-6 lg:hidden sticky top-0 bg-white z-10 pb-4 border-b border-gray-100">
             <h2 className="text-xl font-bold text-gray-900">Filters</h2>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-gray-100 rounded-lg"
+              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
             >
               <X size={20} />
             </button>
@@ -833,7 +843,7 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
           {hasActiveFilters && (
             <button
               onClick={clearFilters}
-              className="text-sm text-orange-600 hover:text-orange-700 font-medium"
+              className="text-sm text-orange-600 hover:text-orange-700 font-medium transition-colors"
             >
               Clear all
             </button>
@@ -892,8 +902,8 @@ const ProductsContent = React.memo(({ showMobileFilters, onMobileFiltersToggle, 
         };
 
         return (
-          <div className="container mx-auto px-4 py-8 max-w-7xl">
-            <div className="flex flex-col lg:flex-row gap-8">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl">
+            <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
               {/* Filter Sidebar */}
               <FilterSidebar 
                 showMobileFilters={showMobileFilters}
@@ -903,7 +913,7 @@ const ProductsContent = React.memo(({ showMobileFilters, onMobileFiltersToggle, 
               />
 
               {/* Main Content */}
-              <div className="flex-1 lg:w-0">
+              <div className="flex-1 min-w-0 flex flex-col">
                 {/* Header Section */}
                 <ProductsHeader
                   totalProducts={totalProducts}
@@ -948,18 +958,18 @@ const FilterContent = React.memo(({
   onSearch
 }) => {
   return (
-    <div className="space-y-7">
+    <div className="flex flex-col space-y-6 sm:space-y-7">
       {/* Search */}
-      <div>
+      <div className="flex flex-col">
         <label className="block text-sm font-medium text-gray-700 mb-3">Search Products</label>
-        <form onSubmit={onSearch}>
-          <div className="relative">
+        <form onSubmit={onSearch} className="w-full">
+          <div className="relative flex">
             <input
               type="text"
               placeholder="Search products..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+              className="flex-1 pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
             />
             <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
           </div>
@@ -967,58 +977,64 @@ const FilterContent = React.memo(({
       </div>
 
       {/* Categories */}
-      <div>
+      <div className="flex flex-col">
         <label className="block text-sm font-medium text-gray-700 mb-3">Category</label>
-        <select
-          value={selectedCategory}
-          onChange={(e) => setSelectedCategory(e.target.value)}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-        >
-          <option value="">All Categories</option>
-          {categories.map(category => (
-            <option key={category.category_id || category.id} value={category.category_id || category.id}>
-              {category.name || category.category_name}
-            </option>
-          ))}
-        </select>
+        <div className="flex">
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+          >
+            <option value="">All Categories</option>
+            {categories.map(category => (
+              <option key={category.category_id || category.id} value={category.category_id || category.id}>
+                {category.name || category.category_name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Discount Filter */}
-      <div>
+      <div className="flex flex-col">
         <label className="block text-sm font-medium text-gray-700 mb-3">Discount</label>
-        <select
-          value={selectedDiscount}
-          onChange={(e) => setSelectedDiscount(e.target.value)}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-        >
-          <option value="">All Products</option>
-          <option value="has_discount">On Sale Only</option>
-          <option value="10">10% Off or More</option>
-          <option value="25">25% Off or More</option>
-          <option value="50">50% Off or More</option>
-        </select>
+        <div className="flex">
+          <select
+            value={selectedDiscount}
+            onChange={(e) => setSelectedDiscount(e.target.value)}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+          >
+            <option value="">All Products</option>
+            <option value="has_discount">On Sale Only</option>
+            <option value="10">10% Off or More</option>
+            <option value="25">25% Off or More</option>
+            <option value="50">50% Off or More</option>
+          </select>
+        </div>
       </div>
 
       {/* Price Range */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-3">Price Range</label>
-        <div className="space-y-4">
+        <div className="flex flex-col space-y-4">
           {/* Dual Range Slider */}
-          <DualRangeSlider
-            min={0}
-            max={100000}
-            step={500}
-            minValue={priceRange.min ? Number(priceRange.min) : 0}
-            maxValue={priceRange.max ? Number(priceRange.max) : 100000}
-            onChange={(min, max) => setPriceRange({ 
-              min: min > 0 ? min.toString() : '', 
-              max: max < 100000 ? max.toString() : '' 
-            })}
-          />
+          <div className="w-full">
+            <DualRangeSlider
+              min={0}
+              max={100000}
+              step={500}
+              minValue={priceRange.min ? Number(priceRange.min) : 0}
+              maxValue={priceRange.max ? Number(priceRange.max) : 100000}
+              onChange={(min, max) => setPriceRange({ 
+                min: min > 0 ? min.toString() : '', 
+                max: max < 100000 ? max.toString() : '' 
+              })}
+            />
+          </div>
           
-          {/* Min/Max Inputs */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          {/* Min/Max Inputs - Responsive Flex Layout */}
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex-1">
               <label className="block text-xs text-gray-600 mb-2">Min Price</label>
               <input
                 type="number"
@@ -1028,7 +1044,7 @@ const FilterContent = React.memo(({
                 className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
               />
             </div>
-            <div>
+            <div className="flex-1">
               <label className="block text-xs text-gray-600 mb-2">Max Price</label>
               <input
                 type="number"
@@ -1055,20 +1071,22 @@ const FilterContent = React.memo(({
       </div>
 
       {/* Sort By */}
-      <div>
+      <div className="flex flex-col">
         <label className="block text-sm font-medium text-gray-700 mb-3">Sort By</label>
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-        >
-          <option value="name">Name (A-Z)</option>
-          <option value="name_desc">Name (Z-A)</option>
-          <option value="price_asc">Price (Low to High)</option>
-          <option value="price_desc">Price (High to Low)</option>
-          <option value="newest">Newest First</option>
-          <option value="oldest">Oldest First</option>
-        </select>
+        <div className="flex">
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+          >
+            <option value="name">Name (A-Z)</option>
+            <option value="name_desc">Name (Z-A)</option>
+            <option value="price_asc">Price (Low to High)</option>
+            <option value="price_desc">Price (High to Low)</option>
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+          </select>
+        </div>
       </div>
     </div>
   );
