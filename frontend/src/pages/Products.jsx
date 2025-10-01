@@ -902,7 +902,7 @@ const ProductsContent = React.memo(({ showMobileFilters, onMobileFiltersToggle, 
         };
 
         return (
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-7xl">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full max-w-none">
             <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
               {/* Filter Sidebar */}
               <FilterSidebar 
