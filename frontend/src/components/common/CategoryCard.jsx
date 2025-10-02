@@ -44,11 +44,6 @@ const CategoryCard = ({ category }) => {
         <h3 className="font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
           {categoryName}
         </h3>
-        {productCount > 0 && (
-          <p className="text-sm text-gray-600 mt-1">
-            {productCount} product{productCount !== 1 ? 's' : ''}
-          </p>
-        )}
       </div>
     </Link>
   );
