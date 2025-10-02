@@ -50,7 +50,7 @@ export default function Navbar() {
 
           <Link to="/" className="flex items-center gap-3" onClick={() => setIsOpen(false)}>
             <div className="h-8 w-8 bg-indigo-600 text-white rounded flex items-center justify-center font-bold">E</div>
-            <span className="hidden sm:inline text-lg font-semibold text-gray-800">Anpurna Vision</span>
+            <span className="text-lg font-semibold text-gray-800">Anpurna Vision</span>
           </Link>
         </div>
 
@@ -99,11 +99,9 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* small search button */}
+        {/* mobile cart button */}
         <div className="md:hidden">
-          <button onClick={() => document.getElementById('mobile-search')?.focus()} className="p-2 rounded-md text-gray-600">
-            <IconSearch size={20} />
-          </button>
+          <CartNav />
         </div>
       </div>
 
@@ -177,11 +175,16 @@ function CartNav(){
   const { cart } = useCart()
   const totalQty = (cart && cart.items) ? cart.items.reduce((s,it)=>s + (it.qty || it.quantity || 0), 0) : 0
   return (
-    <Link to="/cart" className="relative p-2 rounded-md text-gray-700 hover:text-indigo-600">
-      <ShoppingCart size={20} />
-      {totalQty > 0 && (
-        <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">{totalQty}</span>
-      )}
+    <Link to="/cart" className="relative flex items-center gap-2 p-2 rounded-md text-gray-700 hover:text-indigo-600 transition-colors">
+      <div className="relative">
+        <ShoppingCart size={20} />
+        {totalQty > 0 && (
+          <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs min-w-[20px] h-5 rounded-full flex items-center justify-center px-1 font-medium shadow-sm">
+            {totalQty > 99 ? '99+' : totalQty}
+          </span>
+        )}
+      </div>
+      <span className="hidden md:inline text-sm font-medium">Cart</span>
     </Link>
   )
 }
