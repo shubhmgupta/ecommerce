@@ -654,7 +654,8 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
   const handleContainerPointerMove = useCallback((e) => {
     if (!sliderContainerRef.current) return;
     const rect = sliderContainerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
+    // Handle both mouse and touch events
+    const x = (e.clientX || (e.touches && e.touches[0]?.clientX)) - rect.left;
     const pct = Math.max(0, Math.min(100, (x / Math.max(1, rect.width)) * 100));
     const distMin = Math.abs(pct - minPercent);
     const distMax = Math.abs(pct - maxPercent);
@@ -667,7 +668,8 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
   const handleContainerPointerDownCapture = useCallback((e) => {
     if (!sliderContainerRef.current) return;
     const rect = sliderContainerRef.current.getBoundingClientRect();
-    const x = e.clientX - rect.left;
+    // Handle both mouse and touch events
+    const x = (e.clientX || (e.touches && e.touches[0]?.clientX)) - rect.left;
     const pct = Math.max(0, Math.min(100, (x / Math.max(1, rect.width)) * 100));
     const distMin = Math.abs(pct - minPercent);
     const distMax = Math.abs(pct - maxPercent);
@@ -692,6 +694,8 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
           onPointerMove={handleContainerPointerMove}
           onPointerLeave={handleContainerPointerLeave}
           onPointerDownCapture={handleContainerPointerDownCapture}
+          onTouchMove={handleContainerPointerMove}
+          onTouchStart={handleContainerPointerDownCapture}
         >
             <div className="unified-track"></div>
             <div
@@ -887,15 +891,33 @@ const sliderStyles = `
     cursor: grabbing;
   }
 
-  /* Make sure both inputs are fully interactive */
+  /* Make sure both inputs are fully interactive - Enhanced for mobile */
   .unified-input {
-    touch-action: none;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
   }
   
   /* Track should not block input events */
   .unified-track,
   .unified-fill {
     pointer-events: none;
+    touch-action: none;
+  }
+  
+  /* Mobile-specific touch optimizations */
+  @media (max-width: 768px) {
+    .unified-dual-range {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    
+    .unified-input {
+      /* Increase touch target area on mobile */
+      padding: 10px 0;
+    }
   }
   
   /* Focus Styles */
