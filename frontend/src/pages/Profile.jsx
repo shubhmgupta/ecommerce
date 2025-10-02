@@ -15,14 +15,12 @@ import {
   Edit,
   Package,
   Truck,
-  Clock,
   ChevronRight,
   RefreshCw,
   TrendingUp,
   Star,
   AlertCircle,
   CheckCircle,
-  Activity,
   Heart
 } from 'lucide-react'
 import * as api from '../api'
@@ -41,41 +39,50 @@ export default function Profile(){
     completedOrders: 0
   })
   const [notifications, setNotifications] = useState([])
-  const [accountHealth, setAccountHealth] = useState({
-    score: 85,
-    issues: []
-  })
-  const [lastActivity, setLastActivity] = useState(new Date())
   const [activeSection, setActiveSection] = useState('overview')
   const [animatingCards, setAnimatingCards] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [userProfile, setUserProfile] = useState(user)
+  const [lastFetchTime, setLastFetchTime] = useState(null)
+  const [cacheExpiry] = useState(5 * 60 * 1000) // 5 minutes cache TTL
 
   const displayName = userProfile?.name || userProfile?.full_name || userProfile?.username || 'User'
   const email = userProfile?.email || ''
-  const joinDate = userProfile?.created_at ? new Date(userProfile.created_at).toLocaleDateString() : ''
-  const isOnline = true // You can implement actual online status detection
 
-  const fetchAccountData = useCallback(async (showToast = false) => {
+  const fetchAccountData = useCallback(async (showToast = false, forceRefresh = false) => {
     try {
+      // Check if we have fresh cached data
+      const now = Date.now()
+      if (!forceRefresh && lastFetchTime && (now - lastFetchTime) < cacheExpiry) {
+        const remainingTime = Math.floor((cacheExpiry - (now - lastFetchTime)) / 1000)
+        console.log(`✅ Using cached profile data (${remainingTime}s remaining), skipping API calls`)
+        if (showToast) {
+          toast.success('Profile data loaded from cache', {
+            icon: '⚡',
+            duration: 2000
+          })
+          setRefreshing(false)
+        }
+        return
+      }
+
+      console.log('🔄 Fetching fresh profile data from API')
+
       if (showToast) setRefreshing(true)
       
       // Try new backend API endpoints first, fallback to existing ones
       let statsData = null
       let addressesData = null
-      let healthData = null
       
       try {
         // Try new endpoints
-        const [statsRes, addressesRes, healthRes] = await Promise.all([
+        const [statsRes, addressesRes] = await Promise.all([
           api.getUserStats().catch(() => null),
-          api.getUserAddresses(),
-          api.getAccountHealth().catch(() => null)
+          api.getUserAddresses()
         ])
         
         statsData = statsRes
         addressesData = addressesRes
-        healthData = healthRes
       } catch (newApiError) {
         console.log('New API endpoints not available, using fallback')
       }
@@ -136,21 +143,8 @@ export default function Profile(){
         setAddresses([])
       }
       
-      // Handle account health and notifications
-      if (healthData?.accountHealth) {
-        setAccountHealth(healthData.accountHealth)
-      } else {
-        // Fallback: Calculate basic account health
-        const basicHealth = {
-          score: user?.email_verified_at ? 85 : 70,
-          issues: user?.email_verified_at ? [] : ['Email not verified']
-        }
-        setAccountHealth(basicHealth)
-      }
-      
-      if (healthData?.notifications) {
-        setNotifications(healthData.notifications)
-      } else {
+      // Handle notifications
+      {
         // Fallback: Generate basic notifications
         const basicNotifications = []
         if (!user?.email_verified_at) {
@@ -165,15 +159,18 @@ export default function Profile(){
         setNotifications(basicNotifications)
       }
       
-      // Update last activity
-      setLastActivity(new Date())
-      
       // Animate stats cards when data changes
       setAnimatingCards(true)
       setTimeout(() => setAnimatingCards(false), 500)
       
+      // Update cache timestamp
+      setLastFetchTime(Date.now())
+      
       if (showToast) {
-        toast.success('Account data refreshed!')
+        toast.success('Account data refreshed from server!', {
+          icon: '🔄',
+          duration: 3000
+        })
       }
     } catch (error) {
       console.error('Error fetching account data:', error)
@@ -189,56 +186,65 @@ export default function Profile(){
       setRecentOrders([])
       setAddresses([])
       setNotifications([])
-      setAccountHealth({ score: 70, issues: [] })
     } finally {
       setLoading(false)
       if (showToast) setRefreshing(false)
     }
-  }, [user])
+  }, [user, lastFetchTime, cacheExpiry])
 
   useEffect(() => {
     setUserProfile(user)
     fetchAccountData()
   }, [fetchAccountData, user])
 
-  // Auto-refresh data every 5 minutes
+  // Auto-refresh data every 5 minutes (only if cache expired)
   // Auto-refresh and activity tracking
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchAccountData()
-    }, 5 * 60 * 1000) // 5 minutes
-
-    // Track user activity
-    const handleActivity = () => {
-      setLastActivity(new Date())
-    }
-
-    window.addEventListener('mousemove', handleActivity)
-    window.addEventListener('keypress', handleActivity)
-    window.addEventListener('click', handleActivity)
+      // Only auto-refresh if cache has expired
+      const now = Date.now()
+      if (!lastFetchTime || (now - lastFetchTime) >= cacheExpiry) {
+        fetchAccountData()
+      }
+    }, 1 * 60 * 1000) // Check every 1 minute, but only refresh if cache expired
 
     return () => {
       clearInterval(interval)
-      window.removeEventListener('mousemove', handleActivity)
-      window.removeEventListener('keypress', handleActivity)
-      window.removeEventListener('click', handleActivity)
     }
   }, [fetchAccountData])
 
+  // Cleanup effect
+  useEffect(() => {
+    return () => {
+      // Optional: Clear API caches on unmount if needed
+      // api.clearCache('user-stats')
+    }
+  }, [])
+
   // Handle manual refresh
   const handleManualRefresh = () => {
-    fetchAccountData(true)
+    // Clear API caches to force fresh data
+    api.clearCache('user-stats')
+    api.clearCache('user-profile')
+    setLastFetchTime(null) // Reset component cache
+    fetchAccountData(true, true) // showToast=true, forceRefresh=true
   }
 
   // Handle profile update
   const handleProfileUpdate = (updatedUser) => {
     setUserProfile(updatedUser)
+    // Invalidate cache when profile is updated
+    setLastFetchTime(null)
     // Also update the auth context if needed
     // You might want to add an updateUser function to your AuthContext
   }
 
   const handleRefresh = () => {
-    fetchAccountData(true)
+    // Clear API caches to force fresh data
+    api.clearCache('user-stats')
+    api.clearCache('user-profile')
+    setLastFetchTime(null) // Reset component cache
+    fetchAccountData(true, true) // showToast=true, forceRefresh=true
   }
 
   const accountMenuItems = [
@@ -302,15 +308,8 @@ export default function Profile(){
         <div className="bg-white rounded-2xl shadow-sm p-6 lg:p-8 mt-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center space-x-4">
-              <div className="relative">
-                <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xl font-bold">
-                  {displayName.charAt(0).toUpperCase()}
-                </div>
-                {isOnline && (
-                  <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-green-500 border-2 border-white rounded-full flex items-center justify-center">
-                    <div className="w-2 h-2 bg-white rounded-full animate-pulse"></div>
-                  </div>
-                )}
+              <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xl font-bold">
+                {displayName.charAt(0).toUpperCase()}
               </div>
               <div>
                 <div className="flex items-center space-x-2">
@@ -320,51 +319,33 @@ export default function Profile(){
                   )}
                 </div>
                 <p className="text-gray-600">{email}</p>
-                <div className="flex items-center space-x-4 mt-1">
-                  {joinDate && (
-                    <p className="text-sm text-gray-500 flex items-center">
-                      <Clock className="h-4 w-4 mr-1" />
-                      Member since {joinDate}
-                    </p>
-                  )}
-                  <div className="flex items-center space-x-1">
-                    <div className={`w-2 h-2 rounded-full animate-pulse ${isOnline ? 'bg-green-500' : 'bg-gray-400'}`}></div>
-                    <span className="text-sm text-gray-500">{isOnline ? 'Online' : 'Offline'}</span>
-                  </div>
-                  <div className="flex items-center space-x-1">
-                    <div className={`w-2 h-2 rounded-full ${accountHealth.score >= 80 ? 'bg-green-500' : accountHealth.score >= 60 ? 'bg-yellow-500' : 'bg-red-500'}`}></div>
-                    <span className="text-sm text-gray-500">Health: {accountHealth.score}%</span>
-                  </div>
-                  <div className="flex items-center space-x-1">
-                    <Activity className="h-3 w-3 text-gray-400" />
-                    <span className="text-xs text-gray-400">Active {Math.floor((new Date() - lastActivity) / 60000)}m ago</span>
-                  </div>
-                </div>
               </div>
             </div>
-            <div className="mt-4 sm:mt-0 flex space-x-3">
-              <button
-                onClick={handleManualRefresh}
-                disabled={refreshing}
-                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50"
-              >
-                <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-                {refreshing ? 'Refreshing...' : 'Refresh'}
-              </button>
-              <button
-                onClick={() => setIsEditModalOpen(true)}
-                className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors"
-              >
-                <Edit className="h-4 w-4 mr-2" />
-                Edit Profile
-              </button>
-              <button
-                onClick={logout}
-                className="inline-flex items-center px-4 py-2 border border-red-300 rounded-lg text-sm font-medium text-red-700 bg-white hover:bg-red-50 transition-colors"
-              >
-                <LogOut className="h-4 w-4 mr-2" />
-                Sign Out
-              </button>
+            <div className="mt-4 sm:mt-0 overflow-x-auto scrollbar-hide">
+              <div className="flex space-x-3 min-w-max">
+                <button
+                  onClick={handleManualRefresh}
+                  disabled={refreshing}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors disabled:opacity-50 whitespace-nowrap"
+                >
+                  <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+                  {refreshing ? 'Refreshing...' : 'Refresh'}
+                </button>
+                <button
+                  onClick={() => setIsEditModalOpen(true)}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors whitespace-nowrap"
+                >
+                  <Edit className="h-4 w-4 mr-2" />
+                  Edit Profile
+                </button>
+                <button
+                  onClick={logout}
+                  className="inline-flex items-center px-4 py-2 border border-red-300 rounded-lg text-sm font-medium text-red-700 bg-white hover:bg-red-50 transition-colors whitespace-nowrap"
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Sign Out
+                </button>
+              </div>
             </div>
           </div>
 
@@ -450,7 +431,7 @@ export default function Profile(){
                 <p className={`text-2xl font-bold text-gray-900 transition-all duration-300 ${animatingCards ? 'text-yellow-600' : ''}`}>{stats.pendingOrders}</p>
               </div>
               <div className={`w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center transition-all duration-300 ${animatingCards ? 'bg-yellow-200 scale-110' : ''}`}>
-                <Clock className={`h-6 w-6 text-yellow-600 transition-all duration-300 ${animatingCards ? 'scale-110' : ''}`} />
+                <Package className={`h-6 w-6 text-yellow-600 transition-all duration-300 ${animatingCards ? 'scale-110' : ''}`} />
               </div>
             </div>
             <div className="mt-4 flex items-center">
@@ -523,7 +504,7 @@ export default function Profile(){
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-lg font-semibold text-gray-900">Account Overview</h2>
                   <div className="flex items-center space-x-2">
-                    <Activity className="h-4 w-4 text-gray-400" />
+                    <RefreshCw className="h-4 w-4 text-gray-400" />
                     <span className="text-sm text-gray-500">Last updated: {new Date().toLocaleTimeString()}</span>
                   </div>
                 </div>

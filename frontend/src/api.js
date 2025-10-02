@@ -173,19 +173,13 @@ export const checkout = (payload, token) => request('/checkout', { method: 'POST
 
 export const getUserAddresses = async () => {
   try{
-    // try legacy /user/addresses first (older code), then fallback to /addresses which is the current route
-    try {
-      return await request('/user/addresses', { silent: true })
-    } catch (e) {
-      if (e && e.status === 404) {
-        // try the alternate route
-        return await request('/addresses', { silent: true })
-      }
-      throw e
-    }
+    // Use the correct endpoint directly - /addresses is the authenticated route
+    const response = await request('/addresses')
+    return response?.data || response || []
   }catch(e){
-    // If endpoint doesn't exist, return empty addresses rather than bubbling 404
-    if (e && e.status === 404) return []
+    console.warn('Failed to fetch user addresses:', e)
+    // If endpoint doesn't exist or user is not authenticated, return empty addresses
+    if (e && (e.status === 404 || e.status === 401)) return []
     // rethrow other errors (including network errors)
     throw e
   }
@@ -352,12 +346,33 @@ export const login = (payload) => request('/login', { method: 'POST', headers: {
 export const register = (payload) => request('/register', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 
 // User profile API endpoints
-export const getUserProfile = () => request('/profile')
-export const updateUserProfile = (payload) => request('/profile', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+export const getUserProfile = () => {
+  const cached = cacheGet('user-profile')
+  if (cached) return Promise.resolve(cached)
+  
+  return request('/profile').then(data => {
+    cacheSet('user-profile', data, 300) // 5 minute cache
+    return data
+  })
+}
+
+export const updateUserProfile = (payload) => {
+  // Clear profile cache when updating
+  clearCache('user-profile')
+  clearCache('user-stats')
+  return request('/profile', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+}
+
 export const updateUserPassword = (payload) => request('/profile/password', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+
 export const getUserStats = async () => {
   try {
-    return await request('/profile/stats')
+    const cached = cacheGet('user-stats')
+    if (cached) return cached
+    
+    const data = await request('/profile/stats')
+    cacheSet('user-stats', data, 300) // 5 minute cache
+    return data
   } catch (error) {
     console.log('getUserStats failed:', error)
     throw error
@@ -365,7 +380,12 @@ export const getUserStats = async () => {
 }
 export const getAccountHealth = async () => {
   try {
-    return await request('/profile/health')
+    const cached = cacheGet('account-health')
+    if (cached) return cached
+    
+    const data = await request('/profile/health')
+    cacheSet('account-health', data, 300) // 5 minute cache
+    return data
   } catch (error) {
     console.log('getAccountHealth failed:', error)
     throw error
