@@ -193,19 +193,14 @@ export const attachAddressToOrder = async (orderId, payload) => {
   return request(`/orders/${encodeURIComponent(orderId)}/addresses`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 }
 
-// Fetch orders for the current user. Try legacy /user/orders first then fallback to /orders.
+// Fetch orders for the current user
 export const getOrders = async () => {
   try{
-    try {
-      return await request('/user/orders', { silent: true })
-    } catch (e) {
-      if (e && e.status === 404) {
-        return await request('/orders', { silent: true })
-      }
-      throw e
-    }
+    const response = await request('/orders')
+    return response?.data || response || []
   }catch(e){
-    if (e && e.status === 404) return []
+    console.warn('Failed to fetch user orders:', e)
+    if (e && (e.status === 404 || e.status === 401)) return []
     throw e
   }
 }

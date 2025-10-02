@@ -21,7 +21,8 @@ import {
   Star,
   AlertCircle,
   CheckCircle,
-  Heart
+  Heart,
+  DollarSign
 } from 'lucide-react'
 import * as api from '../api'
 import toast from 'react-hot-toast'
@@ -93,13 +94,13 @@ export default function Profile(){
       } else {
         // Fallback: Calculate stats from orders
         try {
-          const ordersRes = await api.ordersList()
+          const ordersRes = await api.getOrders()
           const allOrdersData = ordersRes?.data || ordersRes
           const allOrders = Array.isArray(allOrdersData) ? allOrdersData : []
           
-          const totalSpent = allOrders.reduce((sum, order) => sum + parseFloat(order.grand_total || 0), 0)
-          const pendingOrders = allOrders.filter(order => ['pending', 'processing', 'confirmed'].includes(order.order_status?.toLowerCase())).length
-          const completedOrders = allOrders.filter(order => ['delivered', 'completed'].includes(order.order_status?.toLowerCase())).length
+          const totalSpent = allOrders.reduce((sum, order) => sum + parseFloat(order.total || 0), 0)
+          const pendingOrders = allOrders.filter(order => ['pending', 'processing', 'confirmed'].includes(order.status?.toLowerCase())).length
+          const completedOrders = allOrders.filter(order => ['delivered', 'completed'].includes(order.status?.toLowerCase())).length
           
           setStats({
             totalOrders: allOrders.length,
@@ -124,12 +125,13 @@ export default function Profile(){
       } else {
         // Fallback: Get recent orders from orders API
         try {
-          const ordersRes = await api.ordersList('limit=3')
+          const ordersRes = await api.getOrders()
           const ordersData = ordersRes?.data || ordersRes
           const recentOrdersArray = Array.isArray(ordersData) ? ordersData.slice(0, 3) : []
+          console.log('Recent orders data:', recentOrdersArray)
           setRecentOrders(recentOrdersArray)
         } catch (ordersError) {
-          console.log('Recent orders API failed')
+          console.log('Recent orders API failed:', ordersError)
           setRecentOrders([])
         }
       }
@@ -465,7 +467,7 @@ export default function Profile(){
 
         {/* Section Navigation */}
         <div className="bg-white rounded-2xl shadow-sm p-1 mt-8">
-          <div className="flex flex-wrap gap-1">
+          <div className="flex overflow-x-auto scrollbar-hide gap-1">
             {[
               { id: 'overview', label: 'Overview', icon: User },
               { id: 'orders', label: 'Orders', icon: Package },
@@ -482,7 +484,7 @@ export default function Profile(){
                 <button
                   key={section.id}
                   onClick={() => setActiveSection(section.id)}
-                  className={`flex items-center justify-center px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 min-w-0 flex-shrink-0 ${
+                  className={`flex items-center justify-center px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 flex-shrink-0 whitespace-nowrap ${
                     activeSection === section.id
                       ? 'bg-blue-50 text-blue-700 shadow-sm'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
@@ -551,17 +553,17 @@ export default function Profile(){
                 <div className="space-y-4">
                   {recentOrders.length > 0 ? (
                     recentOrders.map((order) => (
-                      <div key={order.order_id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                      <div key={order.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
                         <div className="flex items-center justify-between">
                           <div>
                             <h3 className="font-medium text-gray-900">#{order.order_number}</h3>
-                            <p className="text-sm text-gray-500">Placed on {new Date(order.placed_at).toLocaleDateString()}</p>
+                            <p className="text-sm text-gray-500">Placed on {new Date(order.created_at).toLocaleDateString()}</p>
                           </div>
                           <div className="text-right">
-                            <span className={`text-xs px-2 py-1 rounded-full ${getOrderStatusColor(order.order_status)}`}>
-                              {order.order_status}
+                            <span className={`text-xs px-2 py-1 rounded-full ${getOrderStatusColor(order.status)}`}>
+                              {order.status}
                             </span>
-                            <p className="text-sm font-medium text-gray-900 mt-1">${order.grand_total}</p>
+                            <p className="text-sm font-medium text-gray-900 mt-1">₹{order.total}</p>
                           </div>
                         </div>
                       </div>
@@ -1001,22 +1003,22 @@ export default function Profile(){
               ) : recentOrders.length > 0 ? (
                 <div className="space-y-3">
                   {recentOrders.map((order) => (
-                    <div key={order.order_id} className="border-b border-gray-100 pb-3 last:border-b-0">
+                    <div key={order.id} className="border-b border-gray-100 pb-3 last:border-b-0">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-gray-900">
                             #{order.order_number}
                           </p>
                           <p className="text-xs text-gray-500">
-                            {new Date(order.placed_at).toLocaleDateString()}
+                            {new Date(order.created_at).toLocaleDateString()}
                           </p>
                         </div>
-                        <span className={`text-xs px-2 py-1 rounded-full ${getOrderStatusColor(order.order_status)}`}>
-                          {order.order_status}
+                        <span className={`text-xs px-2 py-1 rounded-full ${getOrderStatusColor(order.status)}`}>
+                          {order.status}
                         </span>
                       </div>
                       <p className="text-sm text-gray-600 mt-1">
-                        ${order.grand_total}
+                        ₹{order.total}
                       </p>
                     </div>
                   ))}
