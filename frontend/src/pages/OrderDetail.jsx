@@ -32,7 +32,8 @@ import {
   ChevronRight,
   Mail,
   FileText,
-  AlertCircle
+  AlertCircle,
+  Home
 } from 'lucide-react'
 
 const formatDate = (d) => {
@@ -408,57 +409,327 @@ export default function OrderDetail() {
                 <div className="absolute inset-0 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 opacity-60"></div>
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm"></div>
                 
-                <div className="relative p-3 sm:p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
-                      <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
-                        <ShoppingBag className="text-white" size={16} />
+                <div className="relative p-3">
+                  {/* Mobile Compact Header */}
+                  <div className="sm:hidden">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <div className="w-6 h-6 bg-gradient-to-r from-blue-500 to-purple-500 rounded flex items-center justify-center flex-shrink-0">
+                          <ShoppingBag className="text-white" size={12} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h1 className="text-base font-bold text-gray-900 truncate">
+                            Order #{displayNumber}
+                          </h1>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent leading-tight">
-                          Order #{displayNumber}
-                        </h1>
-                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 mt-1.5">
-                          <div className="flex items-center gap-1.5 text-gray-600 bg-white/60 px-2 py-1 rounded backdrop-blur-sm text-xs">
-                            <Calendar size={10} className="flex-shrink-0" />
-                            <span className="font-medium truncate">Placed: {formatDate(order.created_at || order.created)}</span>
-                          </div>
-                          {order.id && (
-                            <div className="flex items-center gap-1.5 text-gray-600 bg-white/60 px-2 py-1 rounded backdrop-blur-sm text-xs">
-                              <FileText size={10} className="flex-shrink-0" />
-                              <span className="font-mono font-medium truncate">ID: {order.id}</span>
-                              <button
-                                onClick={() => {
-                                  navigator.clipboard.writeText(order.id)
-                                  toast.success('Order ID copied!')
-                                }}
-                                className="text-blue-600 hover:text-blue-700 transition-colors flex-shrink-0 p-0.5"
-                              >
-                                <Copy size={8} />
-                              </button>
-                            </div>
-                          )}
+                      <div className="text-right flex-shrink-0">
+                        <div className="text-sm font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                          {formatCurrency(order.grand_total || order.total || order.total_amount)}
                         </div>
                       </div>
                     </div>
                     
-                    {/* Order Status on the right */}
-                    <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                      <StatusBadge 
-                        status={order.status || order.payment_status || 'pending'} 
-                        showProgress={false}
-                        className="text-xs"
-                      />
-                      <div className="text-right">
-                        <div className="text-lg sm:text-xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
-                          {formatCurrency(order.grand_total || order.total || order.total_amount)}
+                    {/* Mobile Info Row */}
+                    <div className="grid grid-cols-2 gap-2 mb-3">
+                      <div className="bg-white/60 rounded px-2 py-1.5 backdrop-blur-sm">
+                        <div className="flex items-center gap-1 text-gray-600 text-xs">
+                          <Calendar size={8} className="flex-shrink-0" />
+                          <span className="font-medium">Placed</span>
                         </div>
-                        <p className="text-xs text-gray-600">Total paid</p>
+                        <div className="text-xs font-semibold text-gray-800 mt-0.5 truncate">
+                          {new Date(order.created_at || order.created).toLocaleDateString('en-US', { 
+                            month: 'short', 
+                            day: 'numeric',
+                            year: '2-digit'
+                          })}
+                        </div>
+                      </div>
+                      
+                      <div className="bg-white/60 rounded px-2 py-1.5 backdrop-blur-sm">
+                        <div className="flex items-center gap-1 text-gray-600 text-xs">
+                          <Package size={8} className="flex-shrink-0" />
+                          <span className="font-medium">Status</span>
+                        </div>
+                        <div className="mt-0.5">
+                          <StatusBadge 
+                            status={order.status || order.payment_status || 'pending'} 
+                            showProgress={false}
+                            className="text-xs px-1.5 py-0.5"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {order.id && (
+                      <div className="bg-white/60 rounded px-2 py-1.5 backdrop-blur-sm">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1 text-gray-600 text-xs">
+                            <FileText size={8} className="flex-shrink-0" />
+                            <span className="font-medium">Order ID</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <span className="font-mono text-xs text-gray-800">{order.id}</span>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(order.id)
+                                toast.success('Order ID copied!')
+                              }}
+                              className="text-blue-600 hover:text-blue-700 transition-colors p-0.5"
+                            >
+                              <Copy size={8} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Desktop Header */}
+                  <div className="hidden sm:block">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                        <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
+                          <ShoppingBag className="text-white" size={16} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent leading-tight">
+                            Order #{displayNumber}
+                          </h1>
+                          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 mt-1.5">
+                            <div className="flex items-center gap-1.5 text-gray-600 bg-white/60 px-2 py-1 rounded backdrop-blur-sm text-xs">
+                              <Calendar size={10} className="flex-shrink-0" />
+                              <span className="font-medium truncate">Placed: {formatDate(order.created_at || order.created)}</span>
+                            </div>
+                            {order.id && (
+                              <div className="flex items-center gap-1.5 text-gray-600 bg-white/60 px-2 py-1 rounded backdrop-blur-sm text-xs">
+                                <FileText size={10} className="flex-shrink-0" />
+                                <span className="font-mono font-medium truncate">ID: {order.id}</span>
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(order.id)
+                                    toast.success('Order ID copied!')
+                                  }}
+                                  className="text-blue-600 hover:text-blue-700 transition-colors flex-shrink-0 p-0.5"
+                                >
+                                  <Copy size={8} />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {/* Order Status on the right */}
+                      <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                        <StatusBadge 
+                          status={order.status || order.payment_status || 'pending'} 
+                          showProgress={false}
+                          className="text-xs"
+                        />
+                        <div className="text-right">
+                          <div className="text-lg sm:text-xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                            {formatCurrency(order.grand_total || order.total || order.total_amount)}
+                          </div>
+                          <p className="text-xs text-gray-600">Total paid</p>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
               </header>
+
+              {/* Order Progress Timeline - Mobile & Desktop */}
+              <div className="px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-blue-50">
+                <div className="mb-2 sm:mb-2">
+                  <h3 className="text-xs sm:text-sm font-semibold text-gray-700 flex items-center gap-1.5 sm:gap-2">
+                    <div className="w-4 h-4 sm:w-5 sm:h-5 bg-gradient-to-r from-blue-500 to-purple-500 rounded flex items-center justify-center">
+                      <Clock size={8} className="text-white sm:w-2.5 sm:h-2.5" />
+                    </div>
+                    Order Progress
+                  </h3>
+                </div>
+                
+                {/* Desktop Timeline */}
+                <div className="hidden sm:flex gap-4 justify-between items-center">
+                  {[
+                    { key: 'placed', label: 'Placed', icon: ShoppingBag },
+                    { key: 'confirmed', label: 'Confirmed', icon: CheckCircle },
+                    { key: 'processing', label: 'Processing', icon: Package },
+                    { key: 'shipped', label: 'Shipped', icon: Truck },
+                    { key: 'delivered', label: 'Delivered', icon: Home }
+                  ].map((step, index) => {
+                    const currentStatus = (order.status || order.payment_status || 'pending').toLowerCase()
+                    const statusOrder = ['pending', 'placed', 'confirmed', 'processing', 'shipped', 'delivered']
+                    const currentIndex = statusOrder.indexOf(currentStatus)
+                    const stepIndex = statusOrder.indexOf(step.key)
+                    
+                    const isActive = stepIndex <= currentIndex || (step.key === 'placed' && currentIndex >= 0)
+                    const isCurrent = step.key === currentStatus || 
+                                     (step.key === 'placed' && ['pending', 'placed'].includes(currentStatus)) ||
+                                     (step.key === 'confirmed' && currentStatus === 'processing')
+                    
+                    const StepIcon = step.icon
+                    
+                    return (
+                      <div key={step.key} className="flex flex-col items-center flex-1 min-w-0 relative">
+                        {/* Connecting Line */}
+                        {index < 4 && (
+                          <div className="absolute top-5 left-1/2 w-full h-0.5 bg-gray-200 -translate-y-1/2 z-0">
+                            <div 
+                              className={`h-full transition-all duration-700 ease-out ${
+                                isActive ? 'bg-gradient-to-r from-green-400 to-blue-500' : 'bg-gray-200'
+                              }`}
+                              style={{ 
+                                width: isActive ? '100%' : '0%'
+                              }}
+                            />
+                          </div>
+                        )}
+                        
+                        {/* Step Circle */}
+                        <div className={`relative z-10 w-10 h-10 rounded-full border-2 transition-all duration-300 flex items-center justify-center ${
+                          isCurrent
+                            ? 'border-blue-500 bg-blue-500 ring-2 ring-blue-200 shadow-lg'
+                            : isActive
+                            ? 'border-green-500 bg-green-500 shadow-md'
+                            : 'border-gray-300 bg-white'
+                        }`}>
+                          <StepIcon 
+                            size={isCurrent ? 16 : 14} 
+                            className={`${
+                              isActive ? 'text-white' : 'text-gray-400'
+                            } ${isCurrent ? 'animate-pulse' : ''}`} 
+                          />
+                        </div>
+                        
+                        {/* Step Label */}
+                        <div className="mt-1.5 text-center">
+                          <div className={`text-sm font-medium transition-colors duration-300 ${
+                            isCurrent
+                              ? 'text-blue-600'
+                              : isActive
+                              ? 'text-green-600'
+                              : 'text-gray-500'
+                          }`}>
+                            {step.label}
+                          </div>
+                          
+                          {/* Status Indicator */}
+                          {isCurrent && (
+                            <div className="mt-0.5">
+                              <div className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs font-semibold">
+                                <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></div>
+                                Current
+                              </div>
+                            </div>
+                          )}
+                          
+                          {isActive && !isCurrent && (
+                            <div className="mt-0.5">
+                              <div className="inline-flex items-center gap-1 text-green-600 text-xs">
+                                <CheckCircle size={10} />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {/* Mobile Timeline - Compact horizontal steps */}
+                <div className="sm:hidden">
+                  <div className="flex justify-between items-center gap-1 mb-3">
+                    {[
+                      { key: 'placed', label: 'Placed', short: 'P', icon: ShoppingBag },
+                      { key: 'confirmed', label: 'Confirmed', short: 'C', icon: CheckCircle },
+                      { key: 'processing', label: 'Processing', short: 'Pr', icon: Package },
+                      { key: 'shipped', label: 'Shipped', short: 'S', icon: Truck },
+                      { key: 'delivered', label: 'Delivered', short: 'D', icon: Home }
+                    ].map((step, index) => {
+                      const currentStatus = (order.status || order.payment_status || 'pending').toLowerCase()
+                      const statusOrder = ['pending', 'placed', 'confirmed', 'processing', 'shipped', 'delivered']
+                      const currentIndex = statusOrder.indexOf(currentStatus)
+                      const stepIndex = statusOrder.indexOf(step.key)
+                      
+                      const isActive = stepIndex <= currentIndex || (step.key === 'placed' && currentIndex >= 0)
+                      const isCurrent = step.key === currentStatus || 
+                                       (step.key === 'placed' && ['pending', 'placed'].includes(currentStatus)) ||
+                                       (step.key === 'confirmed' && currentStatus === 'processing')
+                      
+                      const StepIcon = step.icon
+                      
+                      return (
+                        <div key={step.key} className="flex flex-col items-center flex-1 relative">
+                          {/* Connecting Line */}
+                          {index < 4 && (
+                            <div className="absolute top-3 left-1/2 w-full h-0.5 bg-gray-200 -translate-y-1/2 z-0">
+                              <div 
+                                className={`h-full transition-all duration-500 ${
+                                  isActive ? 'bg-gradient-to-r from-green-400 to-blue-500' : 'bg-gray-200'
+                                }`}
+                                style={{ 
+                                  width: isActive ? '100%' : '0%'
+                                }}
+                              />
+                            </div>
+                          )}
+                          
+                          {/* Step Circle */}
+                          <div className={`relative z-10 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-300 ${
+                            isCurrent
+                              ? 'border-blue-500 bg-blue-500 ring-2 ring-blue-100'
+                              : isActive
+                              ? 'border-green-500 bg-green-500'
+                              : 'border-gray-300 bg-white'
+                          }`}>
+                            <StepIcon 
+                              size={10} 
+                              className={`${
+                                isActive ? 'text-white' : 'text-gray-400'
+                              } ${isCurrent ? 'animate-pulse' : ''}`} 
+                            />
+                          </div>
+                          
+                          {/* Step Label */}
+                          <div className="mt-1 text-center">
+                            <div className={`text-xs font-medium transition-colors duration-300 ${
+                              isCurrent
+                                ? 'text-blue-600'
+                                : isActive
+                                ? 'text-green-600'
+                                : 'text-gray-500'
+                            }`}>
+                              {step.short}
+                            </div>
+                            
+                            {/* Current indicator */}
+                            {isCurrent && (
+                              <div className="w-1 h-1 bg-blue-500 rounded-full mx-auto mt-0.5 animate-pulse"></div>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  
+                  {/* Current status label for mobile */}
+                  <div className="text-center">
+                    <div className="inline-flex items-center gap-1.5 bg-white/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-gray-200">
+                      <div className={`w-2 h-2 rounded-full animate-pulse ${
+                        (order.status || order.payment_status || 'pending').toLowerCase() === 'delivered' 
+                          ? 'bg-green-500' 
+                          : 'bg-blue-500'
+                      }`}></div>
+                      <span className="text-xs font-medium text-gray-700 capitalize">
+                        {(order.status || order.payment_status || 'pending').replace('_', ' ')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
 
               {/* Action Buttons */}
               <div className="px-3 sm:px-4 pb-2 sm:pb-3 border-b border-gray-100">
