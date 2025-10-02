@@ -753,6 +753,7 @@ const sliderStyles = `
     margin: 15px 0;
     display: flex;
     align-items: center;
+    overflow: visible;
   }
   
   /* Main Track Background */
@@ -1145,7 +1146,6 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
             sortBy={filters.sortBy}
             setSortBy={filters.setSortBy}
             onSearch={handleSearch}
-            isMobile={showMobileFilters}
           />
         </div>
 
@@ -1251,14 +1251,13 @@ const FilterContent = React.memo(({
   setPriceRange,
   sortBy,
   setSortBy,
-  onSearch,
-  isMobile = false
+  onSearch
 }) => {
   return (
-    <div className={`flex flex-col ${isMobile ? 'space-y-5' : 'space-y-6 sm:space-y-7'}`}>
+    <div className="flex flex-col space-y-6 sm:space-y-7">
       {/* Search */}
       <div className="flex flex-col">
-        <label className={`block font-medium text-gray-700 mb-3 ${isMobile ? 'text-base' : 'text-sm'}`}>Search Products</label>
+        <label className="block text-sm font-medium text-gray-700 mb-3">Search Products</label>
         <form onSubmit={onSearch} className="w-full">
           <div className="relative flex">
             <input
@@ -1266,7 +1265,7 @@ const FilterContent = React.memo(({
               placeholder="Search products..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`flex-1 pl-12 pr-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm transition-colors ${isMobile ? 'py-3.5' : 'py-3'}`}
+              className="flex-1 pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
             />
             <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
           </div>
@@ -1275,12 +1274,12 @@ const FilterContent = React.memo(({
 
       {/* Categories */}
       <div className="flex flex-col">
-        <label className={`block font-medium text-gray-700 mb-3 ${isMobile ? 'text-base' : 'text-sm'}`}>Category</label>
+        <label className="block text-sm font-medium text-gray-700 mb-3">Category</label>
         <div className="flex">
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
-            className={`flex-1 px-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm transition-colors ${isMobile ? 'py-3.5' : 'py-3'}`}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
           >
             <option value="">All Categories</option>
             {categories.map(category => (
@@ -1294,12 +1293,12 @@ const FilterContent = React.memo(({
 
       {/* Discount Filter */}
       <div className="flex flex-col">
-        <label className={`block font-medium text-gray-700 mb-3 ${isMobile ? 'text-base' : 'text-sm'}`}>Discount</label>
+        <label className="block text-sm font-medium text-gray-700 mb-3">Discount</label>
         <div className="flex">
           <select
             value={selectedDiscount}
             onChange={(e) => setSelectedDiscount(e.target.value)}
-            className={`flex-1 px-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm transition-colors ${isMobile ? 'py-3.5' : 'py-3'}`}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
           >
             <option value="">All Products</option>
             <option value="has_discount">On Sale Only</option>
@@ -1312,7 +1311,7 @@ const FilterContent = React.memo(({
 
       {/* Price Range */}
       <div>
-        <label className={`block font-medium text-gray-700 mb-3 ${isMobile ? 'text-base' : 'text-sm'}`}>Price Range</label>
+        <label className="block text-sm font-medium text-gray-700 mb-3">Price Range</label>
         <div className="flex flex-col space-y-4">
           {/* Single Line Dual Range Slider */}
          <SingleLineRangeSlider
@@ -1359,26 +1358,6 @@ const FilterContent = React.memo(({
         </div>
       </div>
 
-      {/* Sort By - Hidden on Mobile (handled in header) */}
-      {!isMobile && (
-        <div className="flex flex-col">
-          <label className="block text-sm font-medium text-gray-700 mb-3">Sort By</label>
-          <div className="flex">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-            >
-              <option value="name">Name (A-Z)</option>
-              <option value="name_desc">Name (Z-A)</option>
-              <option value="price_asc">Price (Low to High)</option>
-              <option value="price_desc">Price (High to Low)</option>
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-            </select>
-          </div>
-        </div>
-      )}
     </div>
   );
 });
