@@ -141,9 +141,9 @@ const OrderItemCard = ({ item, isPreview = false }) => {
         }
       }
       
-      return 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=No+Image'
+      return null // Return null if no valid image source found
     } catch (e) {
-      return 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=Error'
+      return null
     }
   }
 
@@ -154,25 +154,31 @@ const OrderItemCard = ({ item, isPreview = false }) => {
 
   return (
     <div className={`flex items-center gap-3 p-3 ${isPreview ? 'bg-white border border-gray-100' : 'bg-gray-50'} rounded-xl hover:shadow-sm transition-shadow`}>
-      <div className="flex-shrink-0 relative">
-        <img 
-          src={imageUrl} 
-          alt={productName}
-          className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded-xl border border-gray-200 shadow-sm bg-gray-100"
-          onError={(e) => {
-            if (e.target.src !== 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=No+Image') {
-              e.target.src = 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=No+Image'
-            }
-          }}
-          onLoad={(e) => {
-            e.target.classList.add('opacity-100')
-          }}
-          style={{ opacity: 0.8 }}
-        />
-        <div className="absolute -top-1 -right-1 bg-indigo-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
-          {quantity}
+      {imageUrl && (
+        <div className="flex-shrink-0 relative">
+          <img 
+            src={imageUrl} 
+            alt={productName}
+            className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded-xl border border-gray-200 shadow-sm"
+            onError={(e) => {
+              // Hide the image container if it fails to load
+              e.target.parentElement.style.display = 'none'
+            }}
+          />
+          <div className="absolute -top-1 -right-1 bg-indigo-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+            {quantity}
+          </div>
         </div>
-      </div>
+      )}
+      {!imageUrl && (
+        <div className="flex-shrink-0 relative">
+          <div className="w-12 h-12 sm:w-16 sm:h-16 bg-indigo-100 rounded-xl border border-indigo-200 flex items-center justify-center">
+            <div className="bg-indigo-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
+              {quantity}
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex-grow min-w-0">
         <h4 className="font-semibold text-gray-900 text-sm sm:text-base line-clamp-2 mb-1">
           {productName}
@@ -570,8 +576,8 @@ export default function Orders() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-3 sm:py-6">
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-white py-3 sm:py-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div className="mb-3 sm:mb-4">
           <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'My Orders' }]} />
         </div>
