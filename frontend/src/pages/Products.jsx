@@ -1286,41 +1286,7 @@ const FilterContent = React.memo(({
               <span className="font-medium text-orange-600">Max:</span>
               <span className="font-semibold">₹{priceRange.max ? Number(priceRange.max).toLocaleString() : '100,000'}</span>
             </div>
-          </div>
-          
-          {/* Selected Range Indicator */}
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 bg-orange-50 border border-orange-200 px-4 py-2 rounded-lg shadow-sm">
-              <div className="w-3 h-3 bg-gradient-to-r from-orange-500 to-orange-600 rounded-full animate-pulse"></div>
-              <span className="text-sm font-medium text-orange-700">
-                Selected Range: ₹{priceRange.min ? Number(priceRange.min).toLocaleString() : '0'} - ₹{priceRange.max ? Number(priceRange.max).toLocaleString() : '100,000'}
-              </span>
-            </div>
-          </div>
-          
-          {/* Min/Max Inputs - Responsive Flex Layout */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1">
-              <label className="block text-xs text-gray-600 mb-2">Min Price</label>
-              <input
-                type="number"
-                placeholder="0"
-                value={priceRange.min}
-                onChange={(e) => setPriceRange(prev => ({ ...prev, min: e.target.value }))}
-                className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-              />
-            </div>
-            <div className="flex-1">
-              <label className="block text-xs text-gray-600 mb-2">Max Price</label>
-              <input
-                type="number"
-                placeholder="100000"
-                value={priceRange.max}
-                onChange={(e) => setPriceRange(prev => ({ ...prev, max: e.target.value }))}
-                className="w-full px-3 py-2.5 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-              />
-            </div>
-          </div>
+          </div>   
           
           {/* Price Display */}
           {(priceRange.min || priceRange.max) && (
