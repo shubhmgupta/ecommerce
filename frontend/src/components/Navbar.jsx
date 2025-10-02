@@ -47,11 +47,6 @@ export default function Navbar() {
           >
             <IconMenu size={20} />
           </button>
-
-          <Link to="/" className="flex items-center gap-3" onClick={() => setIsOpen(false)}>
-            <div className="h-8 w-8 bg-indigo-600 text-white rounded flex items-center justify-center font-bold">E</div>
-            <span className="text-lg font-semibold text-gray-800">Anpurna Vision</span>
-          </Link>
         </div>
 
         {/* center: search (hidden on small) */}
