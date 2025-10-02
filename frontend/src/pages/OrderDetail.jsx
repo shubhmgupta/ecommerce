@@ -4,14 +4,10 @@ import Breadcrumb from '../components/Breadcrumb'
 import * as api from '../api'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
-import OrderInvoice from './OrderInvoice'
 import { 
   Calendar, 
   MapPin, 
   CreditCard, 
-  Download, 
   CheckCircle, 
   Clock, 
   Truck, 
@@ -734,164 +730,7 @@ export default function OrderDetail() {
               {/* Action Buttons */}
               <div className="px-3 sm:px-4 pb-2 sm:pb-3 border-b border-gray-100">
                 <div className="flex flex-col sm:flex-row gap-2 justify-center sm:justify-end">
-                  {((order.status || order.payment_status || '') .toString().toLowerCase() === 'delivered' || (order.status || order.payment_status || '').toString().toLowerCase() === 'completed') && (
-                    <button
-                          onClick={async (e) => {
-                          e.preventDefault()
-                          toast.loading('Preparing invoice...')
-                          try {
-                            const res = await api.getOrder(order.id || id)
-                            const ord = (res && res.data) ? res.data : res
 
-                            let html2canvas
-                            try {
-                              const mod = await import('html2canvas')
-                              html2canvas = mod.default || mod
-                            } catch (impErr) {
-                              console.warn('html2canvas not available, falling back to jsPDF table', impErr)
-                            }
-
-                            if (html2canvas) {
-                              const { default: jspdf } = await import('jspdf')
-                              const container = document.createElement('div')
-                              container.style.position = 'fixed'
-                              container.style.left = '-10000px'
-                              container.style.top = '0'
-                              container.style.width = '1024px'
-                              container.style.padding = '6px'
-                              container.style.fontSize = '16px'
-                              container.style.webkitTextSizeAdjust = '100%'
-                              container.style.textSizeAdjust = '100%'
-                              document.body.appendChild(container)
-
-                              await new Promise((resolve, reject) => {
-                                let root = null
-                                try {
-                                  root = createRoot(container)
-                                  const offscreenOrder = Object.assign({}, ord, { __forceDesktop: true })
-                                  root.render(
-                                    <MemoryRouter>
-                                      <OrderInvoice initialOrder={offscreenOrder} />
-                                    </MemoryRouter>
-                                  )
-
-                                  const waitForImages = (el) => {
-                                    const imgs = Array.from(el.querySelectorAll('img'))
-                                    return Promise.all(imgs.map(img => new Promise((res) => {
-                                      if (!img) return res()
-                                      if (img.complete) return res()
-                                      const onFinish = () => { img.removeEventListener('load', onFinish); img.removeEventListener('error', onFinish); res() }
-                                      img.addEventListener('load', onFinish)
-                                      img.addEventListener('error', onFinish)
-                                    })))
-                                  }
-
-                                  ;(async () => {
-                                    try {
-                                      await waitForImages(container)
-                                      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
-                                      try { if (document && document.fonts && document.fonts.ready) await document.fonts.ready } catch (e) {}
-                                      await new Promise(r => setTimeout(r, 900))
-
-                                      const canvas = await html2canvas(container, { scale: 2, useCORS: true })
-                                      if (!canvas || !canvas.width || !canvas.height) throw new Error('Captured canvas is empty')
-
-                                      const pdf = new jspdf('p', 'pt', 'a4')
-                                      const pdfWidth = pdf.internal.pageSize.getWidth()
-                                      const pdfPageHeight = pdf.internal.pageSize.getHeight()
-                                      const pxPerPt = canvas.width / pdfWidth
-                                      const pageHeightPx = Math.floor(pdfPageHeight * pxPerPt)
-
-                                      let renderedHeight = 0
-                                      while (renderedHeight < canvas.height) {
-                                        const sliceHeight = Math.min(pageHeightPx, canvas.height - renderedHeight)
-                                        const sliceCanvas = document.createElement('canvas')
-                                        sliceCanvas.width = canvas.width
-                                        sliceCanvas.height = sliceHeight
-                                        const ctx = sliceCanvas.getContext('2d')
-                                        ctx.drawImage(canvas, 0, renderedHeight, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight)
-
-                                        const sliceData = sliceCanvas.toDataURL('image/png')
-                                        const sliceImgProps = pdf.getImageProperties(sliceData)
-                                        const slicePdfHeight = (sliceImgProps.height * pdfWidth) / sliceImgProps.width
-                                        pdf.addImage(sliceData, 'PNG', 0, 0, pdfWidth, slicePdfHeight)
-
-                                        renderedHeight += sliceHeight
-                                        if (renderedHeight < canvas.height) pdf.addPage()
-                                      }
-
-                                      const filename = `Invoice-${ord.order_number || ord.id || Date.now()}.pdf`
-                                      pdf.save(filename)
-                                      try { if (root) root.unmount() } catch(_) {}
-                                      try { document.body.removeChild(container) } catch(_) {}
-                                      resolve()
-                                    } catch (err) {
-                                      try { if (root) root.unmount() } catch(_) {}
-                                      try { document.body.removeChild(container) } catch(_) {}
-                                      reject(err)
-                                    }
-                                  })()
-                                } catch (err) {
-                                  console.error('render invoice error', err)
-                                  try { if (root) root.unmount() } catch(_) {}
-                                  try { document.body.removeChild(container) } catch(_){ }
-                                  reject(err)
-                                }
-                              })
-                            } else {
-                              const { default: jspdf } = await import('jspdf')
-                              const autoTable = (await import('jspdf-autotable')).default
-                              const ord = (res && res.data) ? res.data : res
-                              const doc = new jspdf({ unit: 'pt', format: 'a4' })
-                              const items = ord.items || []
-                              const tableBody = items.map(it => {
-                                const unit = Number(it.unit_price || it.price || it.price_at_add || 0)
-                                const qty = Number(it.qty || it.quantity || 1)
-                                const amount = unit * qty
-                                // compute tax as portion of tax-inclusive price when tax_rate available
-                                let tax = 0
-                                if (typeof it.tax_amount !== 'undefined') {
-                                  tax = Number(it.tax_amount)
-                                } else {
-                                  const ratePercent = getTaxPercent(it)
-                                  if (ratePercent !== null) {
-                                    const exclusiveUnit = unit / (1 + (ratePercent/100))
-                                    const base = Math.round(exclusiveUnit * qty)
-                                    tax = amount - base
-                                  }
-                                }
-                                const taxRate = getTaxPercent(it) !== null ? String(getTaxPercent(it)) : ''
-                                const exclusiveUnit = (getTaxPercent(it) !== null) ? Math.round(unit / (1 + (getTaxPercent(it)/100))) : unit
-                                return [it.product_name || it.name || 'Product', it.sku || '', taxRate ? `${taxRate}%` : '-', String(qty), `₹${exclusiveUnit.toLocaleString()}`, `₹${amount.toLocaleString()}`, tax ? `₹${tax.toLocaleString()}` : '-']
-                              })
-                              autoTable(doc, {
-                                startY: 60,
-                                head: [['Product', 'SKU', 'Tax Rate', 'Qty', 'Unit (excl)', 'Amount', 'Tax']],
-                                body: tableBody,
-                                styles: { fontSize: 9 },
-                                headStyles: { fillColor: [245,245,245], textColor: 20 }
-                              })
-                              const filename = `Invoice-${ord.order_number || ord.id || Date.now()}.pdf`
-                              doc.save(filename)
-                            }
-
-                            toast.dismiss()
-                            toast.success('Invoice downloaded')
-                          } catch (err) {
-                            toast.dismiss()
-                            let msg = 'Failed to generate invoice PDF'
-                            if (err && err.message) msg += `: ${err.message}`
-                            toast.error(msg)
-                            if (err && err.stack) console.error('PDF generation error stack:', err.stack)
-                            else console.error('Failed to generate invoice PDF', err)
-                          }
-                        }}
-                        className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg sm:rounded-xl font-semibold sm:font-bold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 group text-sm sm:text-base"
-                      >
-                      <Download size={16} className="group-hover:animate-bounce flex-shrink-0" />
-                      <span className="truncate">Download Invoice</span>
-                    </button>
-                  )}
                   
                   <Link 
                     to="/orders" 
