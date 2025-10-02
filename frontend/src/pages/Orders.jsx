@@ -182,308 +182,181 @@ const OrderCard = ({ order }) => {
   const paymentMethod = order.payment_method || 'Card'
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-all duration-200">
       {/* Status Progress Bar */}
       <div className={`h-1 bg-gradient-to-r ${getStatusConfig(status).gradient}`}></div>
       
-      {/* Order Header */}
-      <div className="p-4 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-4">
-            <div className="flex p-3 bg-gradient-to-br from-indigo-50 to-purple-50 rounded-2xl shadow-sm">
-              <ShoppingBag size={24} className="text-indigo-600" />
+      {/* Mobile Layout */}
+      <div className="sm:hidden p-3">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0">
+              <Package className="text-white" size={14} />
             </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-3 flex-wrap mb-3">
-                <Link to={`/orders/${id}`} className="text-xl font-bold text-gray-900 hover:text-indigo-600 transition-colors">
+            <div className="min-w-0 flex-1">
+              <Link 
+                to={`/orders/${id}`}
+                className="text-base font-bold text-gray-900 hover:text-indigo-600 transition-colors block truncate"
+              >
+                #{displayNumber}
+              </Link>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-xs text-gray-600">
+                  {new Date(placed).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </span>
+                <span className="text-xs text-gray-400">•</span>
+                <span className="text-xs text-gray-600">{items.length} items</span>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col items-end gap-1 flex-shrink-0">
+            <div className="text-sm font-bold text-gray-900">
+              ₹{Number(total || 0).toLocaleString()}
+            </div>
+            <StatusBadge status={status} showProgress={false} />
+          </div>
+        </div>
+        
+        {/* Mobile Details Grid */}
+        <div className="grid grid-cols-2 gap-2 mb-3">
+          <div className="bg-gray-50 rounded px-2 py-1.5">
+            <div className="flex items-center gap-1 text-gray-600 text-xs">
+              <CreditCard size={10} className="flex-shrink-0" />
+              <span>Payment</span>
+            </div>
+            <div className="text-xs font-medium text-gray-800 mt-0.5 truncate">
+              {paymentMethod}
+            </div>
+          </div>
+          
+          {shippingAddress && (
+            <div className="bg-gray-50 rounded px-2 py-1.5">
+              <div className="flex items-center gap-1 text-gray-600 text-xs">
+                <MapPin size={10} className="flex-shrink-0" />
+                <span>Ship to</span>
+              </div>
+              <div className="text-xs font-medium text-gray-800 mt-0.5 truncate">
+                {shippingAddress.city}
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <div className="flex items-center gap-2">
+          <Link 
+            to={`/orders/${id}`} 
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all text-xs font-medium flex-1 justify-center"
+          >
+            <Eye size={12} />
+            View Details
+          </Link>
+          {(status === 'delivered' || status === 'completed') && (
+            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all text-xs font-medium">
+              <Download size={12} />
+              Invoice
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Desktop Layout */}
+      <div className="hidden sm:block p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-lg flex items-center justify-center flex-shrink-0">
+              <Package className="text-white" size={18} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-3 mb-2">
+                <Link 
+                  to={`/orders/${id}`} 
+                  className="text-lg font-bold text-gray-900 hover:text-indigo-600 transition-colors"
+                >
                   #{displayNumber}
                 </Link>
                 <StatusBadge status={status} showProgress={true} />
               </div>
               
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
                 <div className="flex items-center gap-2 text-gray-600">
-                  <Calendar size={16} className="text-indigo-500" />
-                  <span className="font-medium">{formatDate(placed)}</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-600">
-                  <Package size={16} className="text-green-500" />
-                  <span className="font-medium">{items.length} item{items.length !== 1 ? 's' : ''}</span>
+                  <Calendar size={14} className="text-indigo-500 flex-shrink-0" />
+                  <span className="font-medium truncate">{formatDate(placed)}</span>
                 </div>
                 <div className="flex items-center gap-2 text-gray-600">
-                  <CreditCard size={16} className="text-blue-500" />
-                  <span className="font-medium">{paymentMethod}</span>
+                  <Package size={14} className="text-green-500 flex-shrink-0" />
+                  <span className="font-medium">{items.length} items</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl font-bold text-gray-900">
-                    ₹{Number(total || 0).toLocaleString()}
-                  </span>
+                <div className="flex items-center gap-2 text-gray-600">
+                  <CreditCard size={14} className="text-blue-500 flex-shrink-0" />
+                  <span className="font-medium truncate">{paymentMethod}</span>
                 </div>
+                {shippingAddress && (
+                  <div className="flex items-center gap-2 text-gray-600">
+                    <MapPin size={14} className="text-red-500 flex-shrink-0" />
+                    <span className="font-medium truncate">{shippingAddress.city}, {shippingAddress.state}</span>
+                  </div>
+                )}
               </div>
-              
-              {shippingAddress && (
-                <div className="flex items-center gap-2 text-sm text-gray-600 mt-3">
-                  <MapPin size={16} className="text-red-500 flex-shrink-0" />
-                  <span className="line-clamp-1">{shippingAddress.city}, {shippingAddress.state}</span>
-                </div>
-              )}
             </div>
           </div>
           
-          <div className="flex items-center gap-3 sm:gap-2 flex-wrap lg:flex-col lg:items-end">
-            <Link 
-              to={`/orders/${id}`} 
-              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all text-sm font-semibold shadow-md hover:shadow-lg"
-            >
-              <Eye size={16} />
-              <span className="hidden sm:inline">View Details</span>
-              <span className="sm:hidden">View</span>
-            </Link>
-            <button
-                onClick={async (e) => {
-                  e.preventDefault()
-                  toast.loading('Preparing invoice...')
-                  try {
-                    const res = await api.getOrder(id)
-                    const ord = (res && res.data) ? res.data : res
-
-                    // Try to dynamically import html2canvas; if unavailable, fallback to jsPDF table approach
-                    let html2canvas
-                    try {
-                      const mod = await import('html2canvas')
-                      html2canvas = mod.default || mod
-                    } catch (impErr) {
-                      console.warn('html2canvas not available, falling back to jsPDF table', impErr)
-                    }
-
-                    if (html2canvas) {
-                      const { default: jspdf } = await import('jspdf')
-                      // create a hidden container to render the invoice React component
-                      const container = document.createElement('div')
-                      container.style.position = 'fixed'
-                      container.style.left = '-10000px'
-                      container.style.top = '0'
-                      // use desktop-like width and font settings so mobile captures look like desktop
-                      container.style.width = '1024px'
-                      container.style.padding = '6px'
-                      container.style.fontSize = '16px'
-                      container.style.webkitTextSizeAdjust = '100%'
-                      container.style.textSizeAdjust = '100%'
-                      document.body.appendChild(container)
-
-                      await new Promise((resolve, reject) => {
-                        let root = null
-                        try {
-                          root = createRoot(container)
-                          // Render inside a MemoryRouter so OrderInvoice's router hooks work when mounted offscreen
-                          // mark this initialOrder so the offscreen invoice renders in desktop mode
-                          const offscreenOrder = Object.assign({}, ord, { __forceDesktop: true })
-                          // ensure minimal extra padding for capture
-                          container.style.padding = '6px'
-                          root.render(
-                            <MemoryRouter>
-                              <OrderInvoice initialOrder={offscreenOrder} />
-                            </MemoryRouter>
-                          )
-
-                          // wait for images to load and for React to paint
-                          const waitForImages = (el) => {
-                            const imgs = Array.from(el.querySelectorAll('img'))
-                            return Promise.all(imgs.map(img => new Promise((res) => {
-                              if (!img) return res()
-                              if (img.complete) return res()
-                              const onFinish = () => { img.removeEventListener('load', onFinish); img.removeEventListener('error', onFinish); res() }
-                              img.addEventListener('load', onFinish)
-                              img.addEventListener('error', onFinish)
-                            })))
-                          }
-
-                          (async () => {
-                            try {
-                              await waitForImages(container)
-                              // wait two animation frames to allow layout/paint
-                              await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))
-                              // ensure fonts have loaded (important for consistent typography)
-                              try {
-                                if (document && document.fonts && document.fonts.ready) {
-                                  await document.fonts.ready
-                                }
-                              } catch (e) { /* ignore */ }
-                              // extra small delay to stabilize layout
-                              await new Promise(r => setTimeout(r, 900))
-
-                              console.debug('Invoice container innerText length:', container.innerText?.length)
-
-                              try {
-                                const canvas = await html2canvas(container, { scale: 2, useCORS: true })
-                                // basic canvas sanity: ensure non-empty by checking width/height
-                                if (!canvas || !canvas.width || !canvas.height) throw new Error('Captured canvas is empty')
-
-                                  const pdf = new jspdf('p', 'pt', 'a4')
-                                  const imgData = canvas.toDataURL('image/png')
-                                  const pdfWidth = pdf.internal.pageSize.getWidth()
-                                  const pdfPageHeight = pdf.internal.pageSize.getHeight()
-
-                                  // Calculate pixel ratio between canvas px and PDF points
-                                  const pxPerPt = canvas.width / pdfWidth
-                                  const pageHeightPx = Math.floor(pdfPageHeight * pxPerPt)
-
-                                  // Slice the canvas vertically into page-sized chunks
-                                  let renderedHeight = 0
-                                  while (renderedHeight < canvas.height) {
-                                    const sliceHeight = Math.min(pageHeightPx, canvas.height - renderedHeight)
-                                    const sliceCanvas = document.createElement('canvas')
-                                    sliceCanvas.width = canvas.width
-                                    sliceCanvas.height = sliceHeight
-                                    const ctx = sliceCanvas.getContext('2d')
-                                    ctx.drawImage(canvas, 0, renderedHeight, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight)
-
-                                    const sliceData = sliceCanvas.toDataURL('image/png')
-                                    const sliceImgProps = pdf.getImageProperties(sliceData)
-                                    const slicePdfHeight = (sliceImgProps.height * pdfWidth) / sliceImgProps.width
-                                    pdf.addImage(sliceData, 'PNG', 0, 0, pdfWidth, slicePdfHeight)
-
-                                    renderedHeight += sliceHeight
-                                    if (renderedHeight < canvas.height) pdf.addPage()
-                                  }
-
-                                  const filename = `Invoice-${ord.order_number || ord.id || Date.now()}.pdf`
-                                  pdf.save(filename)
-                                try { if (root) root.unmount() } catch(_) {}
-                                try { document.body.removeChild(container) } catch(_) {}
-                                resolve()
-                              } catch (err) {
-                                console.warn('html2canvas produced empty or failed, falling back to jsPDF table', err)
-                                try { if (root) root.unmount() } catch(_) {}
-                                try { document.body.removeChild(container) } catch(_) {}
-                                reject(err)
-                              }
-                            } catch (err) {
-                              try { if (root) root.unmount() } catch(_) {}
-                              try { document.body.removeChild(container) } catch(_) {}
-                              console.error('html2canvas wrapper error', err)
-                              reject(err)
-                            }
-                          })()
-                        } catch (err) {
-                          console.error('render invoice error', err)
-                          try { if (root) root.unmount() } catch(_) {}
-                          try { document.body.removeChild(container) } catch(_){ }
-                          reject(err)
-                        }
-                      })
-                    } else {
-                      // fallback: create a simple PDF using jsPDF + autoTable
-                      const ord = (res && res.data) ? res.data : res
-                      const doc = new jsPDF({ unit: 'pt', format: 'a4' })
-                      const items = ord.items || []
-                      const tableBody = items.map(it => {
-                        const unit = Number(it.unit_price || it.price || it.price_at_add || 0)
-                        const qty = Number(it.qty || it.quantity || 1)
-                        const amount = unit * qty
-                        const tax = typeof it.tax_amount !== 'undefined' ? Number(it.tax_amount) : (typeof it.tax_rate !== 'undefined' ? Math.round(amount * (Number(it.tax_rate || 0)/100)) : 0)
-                        // Variant column removed: keep Product, SKU, Qty, Unit, Amount, Tax
-                        return [it.product_name || it.name || 'Product', it.sku || '', String(qty), `₹${unit.toLocaleString()}`, `₹${amount.toLocaleString()}`, tax ? `₹${tax.toLocaleString()}` : '-']
-                      })
-                      autoTable(doc, {
-                        startY: 60,
-                        head: [['Product', 'SKU', 'Qty', 'Unit', 'Amount', 'Tax']],
-                        body: tableBody,
-                        styles: { fontSize: 9 },
-                        headStyles: { fillColor: [245,245,245], textColor: 20 }
-                      })
-                      const filename = `Invoice-${ord.order_number || ord.id || Date.now()}.pdf`
-                      doc.save(filename)
-                    }
-
-                    toast.dismiss()
-                    toast.success('Invoice downloaded')
-                  } catch (err) {
-                    toast.dismiss()
-                    let msg = 'Failed to generate invoice PDF'
-                    if (err && err.message) msg += `: ${err.message}`
-                    toast.error(msg)
-                    if (err && err.stack) {
-                      console.error('PDF generation error stack:', err.stack)
-                    } else {
-                      console.error('Failed to generate invoice PDF', err)
-                    }
-                  }
-                }}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-xl hover:bg-gray-800 transition-all text-sm font-semibold shadow-md hover:shadow-lg"
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <div className="text-right">
+              <div className="text-xl font-bold text-gray-900">
+                ₹{Number(total || 0).toLocaleString()}
+              </div>
+              <div className="text-xs text-gray-600">Total Amount</div>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <Link 
+                to={`/orders/${id}`} 
+                className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-all text-sm font-medium"
               >
-                <Download size={16} />
-                <span className="hidden sm:inline">Invoice</span>
-                <span className="sm:hidden">PDF</span>
-              </button>
+                <Eye size={14} />
+                View Details
+              </Link>
+              {(status === 'delivered' || status === 'completed') && (
+                <button className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all text-sm font-medium">
+                  <Download size={14} />
+                  Invoice
+                </button>
+              )}
+            </div>
           </div>
         </div>
         
-        {/* Items Preview */}
+        {/* Items Preview for Desktop */}
         {items && items.length > 0 && (
-          <div className="mt-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-gray-900">
                 Order Items ({items.length})
               </h3>
               <button
                 onClick={() => setShowItems(!showItems)}
                 className="text-indigo-600 hover:text-indigo-700 font-medium text-sm transition-colors"
               >
-                {showItems ? 'Hide Items' : 'Show Items'}
+                {showItems ? 'Hide' : 'Show'} Items
               </button>
             </div>
             
-            {/* First few items preview */}
-            <div className="space-y-3">
-              {items.slice(0, showItems ? items.length : 2).map((item, index) => (
-                <OrderItemCard key={index} item={item} isPreview={true} />
-              ))}
-              
-              {!showItems && items.length > 2 && (
-                <div className="text-center py-3">
-                  <button
-                    onClick={() => setShowItems(true)}
-                    className="text-indigo-600 hover:text-indigo-700 font-medium text-sm bg-indigo-50 px-4 py-2 rounded-lg transition-colors"
-                  >
-                    +{items.length - 2} more items
-                  </button>
-                </div>
-              )}
-            </div>
+            {showItems && (
+              <div className="space-y-2">
+                {items.slice(0, 3).map((item, index) => (
+                  <OrderItemCard key={index} item={item} isPreview={true} />
+                ))}
+                {items.length > 3 && (
+                  <div className="text-center py-2">
+                    <span className="text-sm text-gray-500">
+                      +{items.length - 3} more items
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="px-4 sm:px-6 pb-4 sm:pb-6">
-        <div className="flex flex-wrap gap-3 pt-4 border-t border-gray-100">
-          <Link 
-            to={`/orders/${id}/track`}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 text-blue-700 rounded-xl hover:from-blue-100 hover:to-indigo-100 transition-all text-sm font-semibold shadow-sm hover:shadow-md"
-          >
-            <Truck size={16} />
-            <span className="hidden sm:inline">Track Order</span>
-            <span className="sm:hidden">Track</span>
-          </Link>
-          
-          {(status === 'delivered' || status === 'completed') && (
-            <button className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-orange-50 to-red-50 border border-orange-200 text-orange-700 rounded-xl hover:from-orange-100 hover:to-red-100 transition-all text-sm font-semibold shadow-sm hover:shadow-md">
-              <RotateCcw size={16} />
-              <span className="hidden sm:inline">Return Items</span>
-              <span className="sm:hidden">Return</span>
-            </button>
-          )}
-          
-          <Link 
-            to={`/products`}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 text-green-700 rounded-xl hover:from-green-100 hover:to-emerald-100 transition-all text-sm font-semibold shadow-sm hover:shadow-md ml-auto"
-          >
-            <span className="hidden sm:inline">Buy Again</span>
-            <span className="sm:hidden">Reorder</span>
-            <ArrowRight size={16} />
-          </Link>
-        </div>
       </div>
     </div>
   )
@@ -491,57 +364,69 @@ const OrderCard = ({ order }) => {
 
 const SkeletonOrderCard = () => {
   return (
-    <div className="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden animate-pulse">
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden animate-pulse">
       {/* Status bar */}
       <div className="h-1 bg-gray-200"></div>
       
-      <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 bg-gray-200 rounded-2xl"></div>
-            <div className="space-y-3">
-              <div className="h-5 bg-gray-200 rounded w-32"></div>
+      {/* Mobile Skeleton */}
+      <div className="sm:hidden p-3">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2 flex-1">
+            <div className="w-8 h-8 bg-gray-200 rounded-lg"></div>
+            <div className="space-y-1 flex-1">
               <div className="h-4 bg-gray-200 rounded w-24"></div>
+              <div className="h-3 bg-gray-200 rounded w-20"></div>
             </div>
           </div>
-          <div className="space-y-2">
-            <div className="h-10 bg-gray-200 rounded-xl w-24"></div>
-            <div className="h-10 bg-gray-200 rounded-xl w-20"></div>
+          <div className="space-y-1">
+            <div className="h-4 bg-gray-200 rounded w-16"></div>
+            <div className="h-5 bg-gray-200 rounded-full w-20"></div>
           </div>
         </div>
-        
-        {/* Info grid skeleton */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {[1, 2, 3, 4].map(i => (
-            <div key={i} className="space-y-2">
-              <div className="h-4 bg-gray-200 rounded w-20"></div>
+        <div className="grid grid-cols-2 gap-2 mb-3">
+          <div className="bg-gray-50 rounded p-2">
+            <div className="h-3 bg-gray-200 rounded w-12 mb-1"></div>
+            <div className="h-3 bg-gray-200 rounded w-16"></div>
+          </div>
+          <div className="bg-gray-50 rounded p-2">
+            <div className="h-3 bg-gray-200 rounded w-10 mb-1"></div>
+            <div className="h-3 bg-gray-200 rounded w-14"></div>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <div className="h-8 bg-gray-200 rounded-lg flex-1"></div>
+          <div className="h-8 bg-gray-200 rounded-lg w-20"></div>
+        </div>
+      </div>
+
+      {/* Desktop Skeleton */}
+      <div className="hidden sm:block p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 flex-1">
+            <div className="w-10 h-10 bg-gray-200 rounded-lg"></div>
+            <div className="space-y-2 flex-1">
+              <div className="flex items-center gap-3">
+                <div className="h-5 bg-gray-200 rounded w-32"></div>
+                <div className="h-5 bg-gray-200 rounded-full w-20"></div>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="h-4 bg-gray-200 rounded w-24"></div>
+                <div className="h-4 bg-gray-200 rounded w-20"></div>
+                <div className="h-4 bg-gray-200 rounded w-16"></div>
+                <div className="h-4 bg-gray-200 rounded w-28"></div>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right space-y-1">
+              <div className="h-5 bg-gray-200 rounded w-20"></div>
               <div className="h-3 bg-gray-200 rounded w-16"></div>
             </div>
-          ))}
-        </div>
-        
-        {/* Items skeleton */}
-        <div className="space-y-3">
-          {[1, 2].map(i => (
-            <div key={i} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
-              <div className="w-16 h-16 bg-gray-200 rounded-xl"></div>
-              <div className="flex-1 space-y-2">
-                <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                <div className="h-3 bg-gray-200 rounded w-1/2"></div>
-              </div>
-              <div className="space-y-2 text-right">
-                <div className="h-4 bg-gray-200 rounded w-16"></div>
-                <div className="h-4 bg-gray-200 rounded w-12"></div>
-              </div>
+            <div className="flex gap-2">
+              <div className="h-9 bg-gray-200 rounded-lg w-28"></div>
+              <div className="h-9 bg-gray-200 rounded-lg w-20"></div>
             </div>
-          ))}
-        </div>
-        
-        {/* Actions skeleton */}
-        <div className="flex gap-3 pt-4 mt-4 border-t border-gray-100">
-          <div className="h-10 bg-gray-200 rounded-xl w-24"></div>
-          <div className="h-10 bg-gray-200 rounded-xl w-20"></div>
-          <div className="h-10 bg-gray-200 rounded-xl w-24 ml-auto"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -647,72 +532,79 @@ export default function Orders() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'My Orders' }]} />
+    <div className="min-h-screen bg-gray-50 py-3 sm:py-6">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="mb-3 sm:mb-4">
+          <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'My Orders' }]} />
+        </div>
 
-        {/* Header */}
-        <div className="mt-8">
-          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8 border border-gray-100">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div>
-                <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
-                  My Orders
-                </h1>
-                <p className="text-gray-600 mt-2 text-lg">Track and manage your order history</p>
-                {orders && (
-                  <div className="flex items-center gap-2 mt-3">
-                    <div className="text-sm font-semibold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-full">
-                      {filteredOrders.length} of {orders.length} orders
-                    </div>
-                    {loading && (
-                      <div className="flex items-center gap-2 text-gray-600 text-sm">
-                        <Loader size={14} className="animate-spin" />
-                        Refreshing...
-                      </div>
-                    )}
+        {/* Compact Header */}
+        <div className="bg-white rounded-xl shadow-sm p-3 sm:p-4 mb-4 sm:mb-6 border border-gray-100">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-r from-indigo-500 to-purple-500 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <ShoppingBag className="text-white" size={16} />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-lg sm:text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
+                    My Orders
+                  </h1>
+                  <p className="text-gray-600 text-xs sm:text-sm">Track and manage your orders</p>
+                </div>
+              </div>
+              {orders && (
+                <div className="flex items-center gap-2 mt-2">
+                  <div className="text-xs sm:text-sm font-semibold text-indigo-600 bg-indigo-50 px-2 py-1 rounded-full">
+                    {filteredOrders.length} of {orders.length}
                   </div>
-                )}
-              </div>
-              
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={() => window.location.reload()}
-                  className="p-3 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-xl transition-colors border border-gray-200"
-                  title="Refresh orders"
-                >
-                  <RefreshCw size={20} />
-                </button>
-              </div>
+                  {loading && (
+                    <div className="flex items-center gap-1 text-gray-600 text-xs">
+                      <Loader size={12} className="animate-spin" />
+                      <span className="hidden sm:inline">Refreshing...</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
+            
+            <button
+              onClick={() => window.location.reload()}
+              className="p-2 sm:p-3 bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-lg transition-colors border border-gray-200 flex-shrink-0"
+              title="Refresh orders"
+            >
+              <RefreshCw size={16} />
+            </button>
+          </div>
 
-            {/* Search and Filters */}
-            {orders && orders.length > 0 && (
-              <div className="mt-6 pt-6 border-t border-gray-100">
-                <div className="flex flex-col lg:flex-row gap-4">
-                  {/* Search */}
-                  <div className="flex-1">
-                    <div className="relative">
-                      <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-                      <input
-                        type="text"
-                        placeholder="Search by order number or product..."
-                        value={searchTerm}
+          {/* Compact Search and Filters */}
+          {orders && orders.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-gray-100">
+              <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+                {/* Search */}
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <input
+                      type="text"
+                      placeholder="Search orders..."
+                      value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                      />
-                    </div>
+                      className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-gray-900 placeholder-gray-500 text-sm"
+                    />
                   </div>
-
-                  {/* Status Filter */}
-                  <div className="flex items-center gap-2">
-                    <Filter size={20} className="text-gray-500" />
+                </div>
+                
+                {/* Status Filter */}
+                <div className="sm:w-36">
+                  <div className="relative">
+                    <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                     <select
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
-                      className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                      className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-gray-900 appearance-none bg-white text-sm"
                     >
-                      <option value="all">All Status</option>
+                      <option value="all">All</option>
                       <option value="pending">Pending</option>
                       <option value="confirmed">Confirmed</option>
                       <option value="processing">Processing</option>
@@ -721,25 +613,29 @@ export default function Orders() {
                       <option value="cancelled">Cancelled</option>
                     </select>
                   </div>
+                </div>
 
-                  {/* Sort */}
-                  <div>
-                    <select
-                      value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value)}
-                      className="px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                    >
-                      <option value="newest">Newest First</option>
-                      <option value="oldest">Oldest First</option>
-                      <option value="amount-high">Highest Amount</option>
-                      <option value="amount-low">Lowest Amount</option>
-                    </select>
-                  </div>
+                
+                {/* Sort */}
+                <div className="sm:w-32">
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-gray-900 appearance-none bg-white text-sm"
+                  >
+                    <option value="newest">Newest</option>
+                    <option value="oldest">Oldest</option>
+                    <option value="amount-high">High ₹</option>
+                    <option value="amount-low">Low ₹</option>
+                  </select>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )}
+        </div>
 
+        {/* Main Content */}
+        <div>
           {/* Error State */}
           {error && (
             <div className="bg-red-50 border border-red-200 rounded-xl p-6 mb-6">
