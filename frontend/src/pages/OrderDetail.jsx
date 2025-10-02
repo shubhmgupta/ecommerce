@@ -183,7 +183,7 @@ const StatusBadge = ({ status, showProgress = false, className = "" }) => {
 }
 
 const LoadingState = () => (
-  <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 p-4 sm:p-8">
+  <div className="min-h-screen bg-white p-4 sm:p-8">
     <div className="max-w-7xl mx-auto">
       {/* Header Skeleton */}
       <div className="mb-6">
@@ -387,7 +387,7 @@ export default function OrderDetail() {
   const addressesMatch = displayedBilling && displayedShipping && JSON.stringify(displayedBilling) === JSON.stringify(displayedShipping)
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 py-2 sm:py-4">
+    <div className="min-h-screen bg-white py-2 sm:py-4">
       <div className="max-w-7xl mx-auto px-3 sm:px-6">
         {/* Breadcrumb */}
         <div className="mb-3 sm:mb-4">
