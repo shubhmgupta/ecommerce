@@ -221,7 +221,7 @@ export default function AccountAddresses() {
   }), [])
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
+    <div className="min-h-screen bg-white py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <Breadcrumb items={[{ label: 'Home', to: '/' }, { label: 'Account', to: '/account' }, { label: 'Addresses' }]} />
 
