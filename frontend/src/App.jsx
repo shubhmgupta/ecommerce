@@ -13,6 +13,8 @@ import OrderDetail from './pages/OrderDetail'
 import OrderInvoice from './pages/OrderInvoice'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import Profile from './pages/Profile'
+import AccountAddresses from './pages/AccountAddresses'
 import AdminProducts from './pages/AdminProducts'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminLayout from './pages/admin/AdminLayout'
@@ -21,6 +23,7 @@ import AdminManageProductsCategories from './pages/admin/AdminManageProductsCate
 import CategoriesPage from './pages/admin/CategoriesPage'
 import CouponsPage from './pages/admin/CouponsPage'
 import Navbar from './components/Navbar'
+import Footer from './components/Footer'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import ErrorBoundary from './components/common/ErrorBoundary'
@@ -85,22 +88,28 @@ function InnerApp(){
         </div>
       ) : (
         // public site routes centered
-        <main className="app-main max-w-6xl mx-auto">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/categories" element={<Categories />} />
-            <Route path="/products/:id" element={<ProductDetail />} />
-            <Route path="/cart" element={<ErrorBoundary><Cart /></ErrorBoundary>} />
-            <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
-            <Route path="/order-confirmation" element={<OrderConfirmation />} />
-            <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
-            <Route path="/orders/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
-            <Route path="/orders/:id/invoice" element={<RequireAuth><OrderInvoice /></RequireAuth>} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-          </Routes>
-        </main>
+        <>
+          <main className="app-main max-w-6xl mx-auto">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/products" element={<Products />} />
+              <Route path="/categories" element={<Categories />} />
+              <Route path="/products/:id" element={<ProductDetail />} />
+              <Route path="/cart" element={<ErrorBoundary><Cart /></ErrorBoundary>} />
+              <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />
+              <Route path="/order-confirmation" element={<OrderConfirmation />} />
+              <Route path="/orders" element={<RequireAuth><Orders /></RequireAuth>} />
+              <Route path="/orders/:id" element={<RequireAuth><OrderDetail /></RequireAuth>} />
+              <Route path="/orders/:id/invoice" element={<RequireAuth><OrderInvoice /></RequireAuth>} />
+              <Route path="/account" element={<RequireAuth><Profile /></RequireAuth>} />
+              <Route path="/account/profile" element={<RequireAuth><Profile /></RequireAuth>} />
+              <Route path="/account/addresses" element={<RequireAuth><AccountAddresses /></RequireAuth>} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+            </Routes>
+          </main>
+          <Footer />
+        </>
       )}
     </div>
   )

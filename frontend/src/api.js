@@ -351,6 +351,27 @@ export const removeCoupon = async (cartId) => {
 export const login = (payload) => request('/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 export const register = (payload) => request('/register', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 
+// User profile API endpoints
+export const getUserProfile = () => request('/profile')
+export const updateUserProfile = (payload) => request('/profile', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+export const updateUserPassword = (payload) => request('/profile/password', { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+export const getUserStats = async () => {
+  try {
+    return await request('/profile/stats')
+  } catch (error) {
+    console.log('getUserStats failed:', error)
+    throw error
+  }
+}
+export const getAccountHealth = async () => {
+  try {
+    return await request('/profile/health')
+  } catch (error) {
+    console.log('getAccountHealth failed:', error)
+    throw error
+  }
+}
+
 export const adminProducts = (token) => request('/admin/products', { headers: {'Authorization':'Bearer '+token} })
 
-export default { productsList, getCategories, productDetail, getCart, addCartItem, removeCartItem, checkout, login, register, adminProducts, request }
+export default { productsList, getCategories, productDetail, getCart, addCartItem, removeCartItem, checkout, login, register, getUserProfile, updateUserProfile, updateUserPassword, getUserStats, getAccountHealth, adminProducts, request }

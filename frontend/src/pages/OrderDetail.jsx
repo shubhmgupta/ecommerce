@@ -21,7 +21,18 @@ import {
   Package,
   DollarSign,
   ShoppingBag,
-  ArrowLeft
+  ArrowLeft,
+  Phone,
+  Star,
+  Copy,
+  ExternalLink,
+  Shield,
+  RefreshCw,
+  Eye,
+  ChevronRight,
+  Mail,
+  FileText,
+  AlertCircle
 } from 'lucide-react'
 
 const formatDate = (d) => {
@@ -75,36 +86,207 @@ const getUnitExclusive = (item) => {
 
 const getStatusConfig = (status) => {
   const statusMap = {
-    pending: { color: 'bg-yellow-100 text-yellow-800 border-yellow-200', icon: Clock, label: 'Pending' },
-    confirmed: { color: 'bg-blue-100 text-blue-800 border-blue-200', icon: CheckCircle, label: 'Confirmed' },
-    processing: { color: 'bg-indigo-100 text-indigo-800 border-indigo-200', icon: Package, label: 'Processing' },
-    shipped: { color: 'bg-purple-100 text-purple-800 border-purple-200', icon: Truck, label: 'Shipped' },
-    delivered: { color: 'bg-green-100 text-green-800 border-green-200', icon: CheckCircle, label: 'Delivered' },
-    cancelled: { color: 'bg-red-100 text-red-800 border-red-200', icon: XCircle, label: 'Cancelled' },
-    returned: { color: 'bg-gray-100 text-gray-800 border-gray-200', icon: RotateCcw, label: 'Returned' }
+    pending: { 
+      color: 'bg-gradient-to-r from-yellow-50 to-orange-50 text-yellow-800 border-yellow-200', 
+      gradient: 'from-yellow-400 to-orange-400',
+      icon: Clock, 
+      label: 'Pending',
+      description: 'Your order is being reviewed',
+      progress: 20
+    },
+    confirmed: { 
+      color: 'bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-800 border-blue-200', 
+      gradient: 'from-blue-400 to-indigo-400',
+      icon: CheckCircle, 
+      label: 'Confirmed',
+      description: 'Order confirmed and being prepared',
+      progress: 40
+    },
+    processing: { 
+      color: 'bg-gradient-to-r from-indigo-50 to-purple-50 text-indigo-800 border-indigo-200', 
+      gradient: 'from-indigo-400 to-purple-400',
+      icon: Package, 
+      label: 'Processing',
+      description: 'Your items are being packed',
+      progress: 60
+    },
+    shipped: { 
+      color: 'bg-gradient-to-r from-purple-50 to-pink-50 text-purple-800 border-purple-200', 
+      gradient: 'from-purple-400 to-pink-400',
+      icon: Truck, 
+      label: 'Shipped',
+      description: 'Your order is on the way',
+      progress: 80
+    },
+    delivered: { 
+      color: 'bg-gradient-to-r from-green-50 to-emerald-50 text-green-800 border-green-200', 
+      gradient: 'from-green-400 to-emerald-400',
+      icon: CheckCircle, 
+      label: 'Delivered',
+      description: 'Order delivered successfully',
+      progress: 100
+    },
+    cancelled: { 
+      color: 'bg-gradient-to-r from-red-50 to-rose-50 text-red-800 border-red-200', 
+      gradient: 'from-red-400 to-rose-400',
+      icon: XCircle, 
+      label: 'Cancelled',
+      description: 'Order has been cancelled',
+      progress: 0
+    },
+    returned: { 
+      color: 'bg-gradient-to-r from-gray-50 to-slate-50 text-gray-800 border-gray-200', 
+      gradient: 'from-gray-400 to-slate-400',
+      icon: RotateCcw, 
+      label: 'Returned',
+      description: 'Order has been returned',
+      progress: 0
+    }
   }
-  return statusMap[(status||'').toLowerCase()] || { color: 'bg-gray-100 text-gray-800 border-gray-200', icon: CheckCircle, label: status || 'Unknown' }
+  return statusMap[(status||'').toLowerCase()] || { 
+    color: 'bg-gradient-to-r from-gray-50 to-slate-50 text-gray-800 border-gray-200', 
+    gradient: 'from-gray-400 to-slate-400',
+    icon: AlertCircle, 
+    label: status || 'Unknown',
+    description: 'Status unknown',
+    progress: 0
+  }
 }
 
-const StatusBadge = ({ status }) => {
+const StatusBadge = ({ status, showProgress = false, className = "" }) => {
   const config = getStatusConfig(status)
   const Icon = config.icon
+  
   return (
-    <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border ${config.color}`}>
-      <Icon size={14} />
-      {config.label}
-    </span>
+    <div className={`inline-flex flex-col items-center gap-2 ${className}`}>
+      <span className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border shadow-sm ${config.color} transition-all duration-200 hover:shadow-md`}>
+        <Icon size={16} className="flex-shrink-0" />
+        <span>{config.label}</span>
+      </span>
+      {showProgress && (
+        <div className="w-full">
+          <div className="flex justify-between text-xs text-gray-600 mb-1">
+            <span>{config.description}</span>
+            <span>{config.progress}%</span>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+            <div 
+              className={`h-full bg-gradient-to-r ${config.gradient} rounded-full transition-all duration-1000 ease-out`}
+              style={{ width: `${config.progress}%` }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
 const LoadingState = () => (
-  <div className="min-h-screen bg-white flex items-center justify-center">
-    <div className="text-center">
-      <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center mx-auto mb-4">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+  <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 p-4 sm:p-8">
+    <div className="max-w-7xl mx-auto">
+      {/* Header Skeleton */}
+      <div className="mb-6">
+        <div className="h-4 bg-gray-200 rounded w-64 animate-pulse"></div>
       </div>
-      <h2 className="text-lg font-semibold text-gray-900">Loading Order Details</h2>
-      <p className="text-gray-600 mt-1">Please wait while we fetch your order information.</p>
+      
+      <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+        {/* Header Section Skeleton */}
+        <div className="relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 opacity-60"></div>
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-sm"></div>
+          
+          <div className="relative p-8">
+            <div className="flex items-start gap-4 mb-6">
+              <div className="w-12 h-12 bg-gradient-to-r from-gray-200 to-gray-300 rounded-xl animate-pulse"></div>
+              <div className="flex-1">
+                <div className="h-8 bg-gray-200 rounded w-64 mb-3 animate-pulse"></div>
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-48 animate-pulse"></div>
+                  <div className="h-4 bg-gray-200 rounded w-32 animate-pulse"></div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="h-12 bg-gray-200 rounded w-32 mb-4 animate-pulse"></div>
+                <div className="h-8 bg-gray-200 rounded w-24 animate-pulse"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        {/* Content Skeleton */}
+        <div className="p-8">
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+            {/* Left Column */}
+            <div className="xl:col-span-2 space-y-6">
+              {/* Items Section */}
+              <div className="bg-gray-50 rounded-2xl p-6">
+                <div className="h-6 bg-gray-200 rounded w-48 mb-4 animate-pulse"></div>
+                <div className="space-y-4">
+                  {[1, 2, 3].map(i => (
+                    <div key={i} className="bg-white rounded-xl p-4 border border-gray-200">
+                      <div className="flex gap-4">
+                        <div className="w-16 h-16 bg-gray-200 rounded-xl animate-pulse"></div>
+                        <div className="flex-1">
+                          <div className="h-4 bg-gray-200 rounded w-3/4 mb-2 animate-pulse"></div>
+                          <div className="h-3 bg-gray-200 rounded w-1/2 mb-3 animate-pulse"></div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="h-3 bg-gray-200 rounded animate-pulse"></div>
+                            <div className="h-3 bg-gray-200 rounded animate-pulse"></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              
+              {/* Addresses Section */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {[1, 2].map(i => (
+                  <div key={i} className="bg-gray-50 rounded-2xl p-6">
+                    <div className="h-6 bg-gray-200 rounded w-32 mb-4 animate-pulse"></div>
+                    <div className="space-y-2">
+                      <div className="h-4 bg-gray-200 rounded w-full animate-pulse"></div>
+                      <div className="h-4 bg-gray-200 rounded w-3/4 animate-pulse"></div>
+                      <div className="h-4 bg-gray-200 rounded w-1/2 animate-pulse"></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            
+            {/* Right Column */}
+            <div className="space-y-6">
+              {[1, 2].map(i => (
+                <div key={i} className="bg-gray-50 rounded-2xl p-6">
+                  <div className="h-6 bg-gray-200 rounded w-32 mb-4 animate-pulse"></div>
+                  <div className="space-y-3">
+                    {[1, 2, 3, 4].map(j => (
+                      <div key={j} className="flex justify-between">
+                        <div className="h-4 bg-gray-200 rounded w-20 animate-pulse"></div>
+                        <div className="h-4 bg-gray-200 rounded w-16 animate-pulse"></div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      {/* Loading Animation */}
+      <div className="fixed bottom-8 right-8">
+        <div className="bg-white rounded-full shadow-lg p-4 border border-gray-200">
+          <div className="flex items-center gap-3">
+            <div className="relative w-6 h-6">
+              <div className="absolute inset-0 bg-gradient-to-r from-blue-400 to-purple-500 rounded-full animate-spin"></div>
+              <div className="absolute inset-1 bg-white rounded-full"></div>
+            </div>
+            <span className="text-sm font-medium text-gray-700">Loading order details...</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 )
@@ -138,19 +320,31 @@ export default function OrderDetail() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-4">
-        <div className="text-center max-w-md">
-          <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
-            <User className="text-red-600" size={24} />
+      <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center p-4">
+        <div className="text-center max-w-md mx-auto">
+          <div className="relative w-20 h-20 mx-auto mb-6">
+            <div className="absolute inset-0 bg-gradient-to-r from-red-400 to-pink-500 rounded-full animate-pulse"></div>
+            <div className="absolute inset-2 bg-white rounded-full flex items-center justify-center">
+              <Shield className="w-8 h-8 text-red-600" />
+            </div>
           </div>
-          <h2 className="text-xl font-semibold text-gray-900 mb-2">Authentication Required</h2>
-          <p className="text-gray-600 mb-4">Please log in to view your order details.</p>
-          <Link 
-            to="/login" 
-            className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors"
-          >
-            Sign In
-          </Link>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Authentication Required</h2>
+          <p className="text-gray-600 mb-6">Please log in to view your order details and track your purchases.</p>
+          <div className="space-y-3">
+            <Link 
+              to="/login" 
+              className="inline-flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5"
+            >
+              <User size={18} />
+              Sign In to Continue
+            </Link>
+            <Link 
+              to="/register" 
+              className="inline-flex items-center justify-center gap-2 w-full px-6 py-3 border border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
+            >
+              Create Account
+            </Link>
+          </div>
         </div>
       </div>
     )
@@ -192,10 +386,10 @@ export default function OrderDetail() {
   const addressesMatch = displayedBilling && displayedShipping && JSON.stringify(displayedBilling) === JSON.stringify(displayedShipping)
 
   return (
-    <div className="min-h-screen bg-white py-4 sm:py-8">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-indigo-50 py-2 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6">
         {/* Breadcrumb */}
-        <div className="mb-6">
+        <div className="mb-3 sm:mb-4">
           <Breadcrumb 
             items={[
               { label: 'Home', to: '/' }, 
@@ -205,49 +399,72 @@ export default function OrderDetail() {
           />
         </div>
 
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-xl sm:rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
           {order && (
-            <div className="p-4 sm:p-6 lg:p-8">
+            <div>
               {/* Header Section */}
-              <header className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-8">
-                <div className="flex-1">
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 bg-white rounded-lg flex items-center justify-center">
-                      <ShoppingBag className="text-blue-600" size={20} />
-                    </div>
-                    <div>
-                      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-                        Order #{displayNumber}
-                      </h1>
-                      <div className="flex flex-wrap items-center gap-2 mt-2 text-sm text-gray-600">
-                        <div className="flex items-center gap-1">
-                          <Calendar size={14} />
-                          <span>Placed: {formatDate(order.created_at || order.created)}</span>
+              <header className="relative overflow-hidden">
+                {/* Background Gradient */}
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-50 via-indigo-50 to-purple-50 opacity-60"></div>
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-sm"></div>
+                
+                <div className="relative p-3 sm:p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
+                      <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg flex items-center justify-center shadow-sm flex-shrink-0">
+                        <ShoppingBag className="text-white" size={16} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent leading-tight">
+                          Order #{displayNumber}
+                        </h1>
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 mt-1.5">
+                          <div className="flex items-center gap-1.5 text-gray-600 bg-white/60 px-2 py-1 rounded backdrop-blur-sm text-xs">
+                            <Calendar size={10} className="flex-shrink-0" />
+                            <span className="font-medium truncate">Placed: {formatDate(order.created_at || order.created)}</span>
+                          </div>
+                          {order.id && (
+                            <div className="flex items-center gap-1.5 text-gray-600 bg-white/60 px-2 py-1 rounded backdrop-blur-sm text-xs">
+                              <FileText size={10} className="flex-shrink-0" />
+                              <span className="font-mono font-medium truncate">ID: {order.id}</span>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(order.id)
+                                  toast.success('Order ID copied!')
+                                }}
+                                className="text-blue-600 hover:text-blue-700 transition-colors flex-shrink-0 p-0.5"
+                              >
+                                <Copy size={8} />
+                              </button>
+                            </div>
+                          )}
                         </div>
-                        {order.id && (
-                          <>
-                            <span className="text-gray-300">•</span>
-                            <span className="font-mono text-xs bg-gray-50 px-2 py-1 rounded">
-                              ID: {order.id}
-                            </span>
-                          </>
-                        )}
+                      </div>
+                    </div>
+                    
+                    {/* Order Status on the right */}
+                    <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                      <StatusBadge 
+                        status={order.status || order.payment_status || 'pending'} 
+                        showProgress={false}
+                        className="text-xs"
+                      />
+                      <div className="text-right">
+                        <div className="text-lg sm:text-xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                          {formatCurrency(order.grand_total || order.total || order.total_amount)}
+                        </div>
+                        <p className="text-xs text-gray-600">Total paid</p>
                       </div>
                     </div>
                   </div>
                 </div>
+              </header>
 
-                <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-4">
-                  <StatusBadge status={order.status || order.payment_status || 'pending'} />
-                  
-                  <div className="text-right">
-                    <div className="text-2xl font-bold text-gray-900">
-                      {formatCurrency(order.grand_total || order.total || order.total_amount)}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {((order.status || order.payment_status || '') .toString().toLowerCase() === 'delivered' || (order.status || order.payment_status || '').toString().toLowerCase() === 'completed') && (
-                        <>
-                        <button
+              {/* Action Buttons */}
+              <div className="px-3 sm:px-4 pb-2 sm:pb-3 border-b border-gray-100">
+                <div className="flex flex-col sm:flex-row gap-2 justify-center sm:justify-end">
+                  {((order.status || order.payment_status || '') .toString().toLowerCase() === 'delivered' || (order.status || order.payment_status || '').toString().toLowerCase() === 'completed') && (
+                    <button
                           onClick={async (e) => {
                           e.preventDefault()
                           toast.loading('Preparing invoice...')
@@ -398,138 +615,141 @@ export default function OrderDetail() {
                             else console.error('Failed to generate invoice PDF', err)
                           }
                         }}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-colors text-sm shadow-sm"
+                        className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg sm:rounded-xl font-semibold sm:font-bold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 group text-sm sm:text-base"
                       >
-                        <Download size={16} />
-                        Download Invoice
-                      </button>
-                        </>
-                      )}
-                      <Link 
-                        to="/orders" 
-                        className="inline-flex items-center gap-2 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors text-sm"
-                      >
-                        <ArrowLeft size={16} />
-                        Back to Orders
-                      </Link>
-                    </div>
-                  </div>
+                      <Download size={16} className="group-hover:animate-bounce flex-shrink-0" />
+                      <span className="truncate">Download Invoice</span>
+                    </button>
+                  )}
+                  
+                  <Link 
+                    to="/orders" 
+                    className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 border-2 border-gray-300 text-gray-700 rounded-lg sm:rounded-xl font-semibold sm:font-bold hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 group text-sm sm:text-base"
+                  >
+                    <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform duration-200 flex-shrink-0" />
+                    <span className="truncate">Back to Orders</span>
+                  </Link>
+                  
+                  <button
+                    onClick={() => window.location.reload()}
+                    className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-2.5 sm:py-3 bg-gradient-to-r from-gray-100 to-gray-200 text-gray-700 rounded-lg sm:rounded-xl font-semibold sm:font-bold hover:from-gray-200 hover:to-gray-300 transition-all duration-200 shadow-sm hover:shadow-md transform hover:-translate-y-0.5 group text-sm sm:text-base"
+                  >
+                    <RefreshCw size={16} className="group-hover:rotate-180 transition-transform duration-500 flex-shrink-0" />
+                    <span className="truncate">Refresh</span>
+                  </button>
                 </div>
-              </header>
+              </div>
 
               {/* Main Content */}
-              <main className="grid grid-cols-1 xl:grid-cols-3 gap-6 lg:gap-8">
-                {/* Left Column - Items and Addresses */}
-                <section className="xl:col-span-2 space-y-6">
-                  {/* Order Items Card */}
-                  <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                        <Package size={20} className="text-blue-600" />
-                        Order Items
-                      </h2>
-                      <span className="text-sm text-gray-500 bg-gray-50 px-3 py-1 rounded-full">
-                        {(order.items || []).length} items
-                      </span>
-                    </div>
+              <main className="p-2 sm:p-3">
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
+                  {/* Left Column - Items and Addresses */}
+                  <section className="xl:col-span-2 space-y-3">
+                    {/* Order Items Card */}
+                    <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+                      <div className="bg-gray-50 border-b border-gray-200 p-3">
+                        <div className="flex items-center justify-between">
+                          <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                            <div className="w-6 h-6 bg-gradient-to-r from-blue-500 to-purple-500 rounded flex items-center justify-center flex-shrink-0">
+                              <Package size={12} className="text-white" />
+                            </div>
+                            <span>Order Items</span>
+                          </h2>
+                          <span className="text-xs text-gray-500 bg-blue-50 px-2 py-1 rounded font-medium border border-blue-100">
+                            {(order.items || []).length} items
+                          </span>
+                        </div>
+                      </div>
+                      
+                      <div className="p-3">
 
-                    <div className="overflow-hidden">
-                      {/* Mobile View - Cards */}
-                      <div className="sm:hidden space-y-4">
-                        {(order.items || []).map((item, index) => {
-                          const unitPrice = Number(item.unit_price || item.price || item.price_at_add || 0)
-                          const quantity = Number(item.qty || item.quantity || 1)
-                          const amount = unitPrice * quantity
-                          let taxAmount = 0
-                          if (typeof item.tax_amount !== 'undefined') {
-                            taxAmount = Number(item.tax_amount)
-                          } else {
-                            const ratePercent = getTaxPercent(item)
-                            if (ratePercent !== null) {
-                              const exclusiveUnit = unitPrice / (1 + (ratePercent/100))
-                              const base = Math.round(exclusiveUnit * quantity)
-                              taxAmount = amount - base
+                        {/* Mobile View - Compact Cards */}
+                        <div className="sm:hidden space-y-2">
+                          {(order.items || []).map((item, index) => {
+                            const unitPrice = Number(item.unit_price || item.price || item.price_at_add || 0)
+                            const quantity = Number(item.qty || item.quantity || 1)
+                            const amount = unitPrice * quantity
+                            let taxAmount = 0
+                            if (typeof item.tax_amount !== 'undefined') {
+                              taxAmount = Number(item.tax_amount)
                             } else {
-                              taxAmount = 0
+                              const ratePercent = getTaxPercent(item)
+                              if (ratePercent !== null) {
+                                const exclusiveUnit = unitPrice / (1 + (ratePercent/100))
+                                const base = Math.round(exclusiveUnit * quantity)
+                                taxAmount = amount - base
+                              } else {
+                                taxAmount = 0
+                              }
                             }
-                          }
-                          
-                          const variant = item.variant_label 
-                            ? (Array.isArray(item.variant_label) 
-                                ? item.variant_label.join(' | ') 
-                                : String(item.variant_label))
-                            : (item.attributes 
-                                ? Object.values(item.attributes).join(' | ') 
-                                : '')
+                            
+                            const variant = item.variant_label 
+                              ? (Array.isArray(item.variant_label) 
+                                  ? item.variant_label.join(' | ') 
+                                  : String(item.variant_label))
+                              : (item.attributes 
+                                  ? Object.values(item.attributes).join(' | ') 
+                                  : '')
 
-                          return (
-                            <div key={index} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                              <div className="flex gap-3">
-                                <div className="w-16 h-16 bg-white rounded-lg border border-gray-200 overflow-hidden flex-shrink-0">
-                                  { (item.image || item.product_image) 
-                                    ? <img 
-                                        src={item.image || item.product_image} 
-                                        className="w-full h-full object-cover" 
-                                        alt={item.product_name || item.name} 
-                                      /> 
-                                    : <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                        <Package size={20} />
-                                      </div> 
-                                  }
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <h3 className="font-semibold text-gray-900 text-sm leading-tight mb-1">
-                                    {item.product_name || item.name || 'Product'}
-                                  </h3>
-                                  {variant && (
-                                    <p className="text-xs text-gray-600 mb-2">{variant}</p>
-                                  )}
-                                  <div className="grid grid-cols-2 gap-2 text-xs">
-                                    <div>
-                                      <span className="text-gray-500">Qty:</span>
-                                      <span className="font-semibold ml-1">{quantity}</span>
+                            return (
+                              <div key={index} className="bg-white rounded-lg border border-gray-200 p-3">
+                                <div className="flex gap-3">
+                                  <div className="relative w-12 h-12 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg overflow-hidden flex-shrink-0">
+                                    { (item.image || item.product_image) 
+                                      ? <img 
+                                          src={item.image || item.product_image} 
+                                          className="w-full h-full object-cover" 
+                                          alt={item.product_name || item.name} 
+                                        /> 
+                                      : <div className="w-full h-full flex items-center justify-center text-gray-400">
+                                          <Package size={16} />
+                                        </div> 
+                                    }
+                                    <div className="absolute -top-1 -right-1 bg-blue-500 text-white text-xs font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                                      {quantity}
                                     </div>
-                                      <div className="text-right">
-                                      <span className="text-gray-500">Price (excl.):</span>
-                                      <span className="font-semibold ml-1">{formatCurrency(getUnitExclusive(item))}</span>
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex justify-between items-start mb-1">
+                                      <h3 className="font-semibold text-gray-900 text-sm leading-tight truncate flex-1 mr-2">
+                                        {item.product_name || item.name || 'Product'}
+                                      </h3>
+                                      <span className="font-bold text-blue-600 text-sm flex-shrink-0">{formatCurrency(amount)}</span>
                                     </div>
-                                    {getTaxRate(item) !== null && (
-                                      <div>
-                                        <span className="text-gray-500">Tax Rate:</span>
-                                        <span className="font-semibold ml-1">{String(getTaxPercent(item))}%</span>
-                                      </div>
+                                    {(item.sku || variant) && (
+                                      <p className="text-xs text-gray-600 mb-1 truncate">
+                                        {item.sku && `SKU: ${item.sku}`}
+                                        {item.sku && variant && ' • '}
+                                        {variant}
+                                      </p>
                                     )}
-                                    {taxAmount > 0 && (
-                                      <div>
-                                        <span className="text-gray-500">Tax:</span>
-                                        <span className="font-semibold ml-1">{formatCurrency(taxAmount)}</span>
-                                      </div>
-                                    )}
-                                    <div className="text-right">
-                                      <span className="text-gray-500">Total:</span>
-                                      <span className="font-semibold text-blue-600 ml-1">{formatCurrency(amount)}</span>
+                                    <div className="flex justify-between items-center text-xs text-gray-600">
+                                      <span>{formatCurrency(getUnitExclusive(item))} × {quantity}</span>
+                                      {getTaxRate(item) !== null && (
+                                        <span className="bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded text-xs font-medium">
+                                          {String(getTaxPercent(item))}% tax
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
                               </div>
-                            </div>
-                          )
-                        })}
-                      </div>
+                            )
+                          })}
+                        </div>
 
-                      {/* Desktop View - Table */}
-                      <div className="hidden sm:block overflow-auto max-h-[48vh]">
-                        <table className="min-w-[720px] w-full text-sm">
-                          <thead className="sticky top-0 z-10">
-                            <tr className="bg-gray-50 border-b border-gray-200">
-                              <th className="text-left p-4 font-semibold text-gray-700 text-xs uppercase tracking-wide">Product</th>
-                              <th className="text-right p-4 font-semibold text-gray-700 text-xs uppercase tracking-wide whitespace-nowrap">Unit Price</th>
-                              <th className="text-center p-4 font-semibold text-gray-700 text-xs uppercase tracking-wide whitespace-nowrap">Tax Rate</th>
-                              <th className="text-center p-4 font-semibold text-gray-700 text-xs uppercase tracking-wide whitespace-nowrap">Qty</th>
-                              <th className="text-right p-4 font-semibold text-gray-700 text-xs uppercase tracking-wide whitespace-nowrap">Tax</th>
-                              <th className="text-right p-4 font-semibold text-gray-700 text-xs uppercase tracking-wide whitespace-nowrap">Amount</th>
-                            </tr>
-                          </thead>
+                        {/* Desktop View - Compact Table */}
+                        <div className="hidden sm:block rounded-lg border border-gray-200">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="bg-gradient-to-r from-gray-50 to-blue-50 border-b border-gray-200">
+                                <th className="text-left p-3 font-bold text-gray-800 text-xs uppercase tracking-wide">Product</th>
+                                <th className="text-right p-3 font-bold text-gray-800 text-xs uppercase tracking-wide">Price</th>
+                                <th className="text-center p-3 font-bold text-gray-800 text-xs uppercase tracking-wide">Tax</th>
+                                <th className="text-center p-3 font-bold text-gray-800 text-xs uppercase tracking-wide">Qty</th>
+                                <th className="text-right p-3 font-bold text-gray-800 text-xs uppercase tracking-wide">Total</th>
+                              </tr>
+                            </thead>
                           <tbody className="divide-y divide-gray-100">
                             {(order.items || []).map((item, index) => {
                               const unitPrice = Number(item.unit_price || item.price || item.price_at_add || 0)
@@ -558,10 +778,10 @@ export default function OrderDetail() {
                                     : '')
 
                               return (
-                  <tr key={index} className="hover:bg-gray-50 transition-colors">
-                                  <td className="p-4">
+                                                <tr key={index} className="hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-b-0">
+                                  <td className="p-3">
                                     <div className="flex items-center gap-3">
-                                      <div className="w-12 h-12 bg-white rounded border border-gray-200 overflow-hidden flex-shrink-0">
+                                      <div className="w-10 h-10 bg-gradient-to-br from-gray-100 to-gray-200 rounded-lg overflow-hidden flex-shrink-0">
                                         { (item.image || item.product_image) 
                                           ? <img 
                                               src={item.image || item.product_image} 
@@ -569,225 +789,315 @@ export default function OrderDetail() {
                                               alt={item.product_name || item.name} 
                                             /> 
                                           : <div className="w-full h-full flex items-center justify-center text-gray-400">
-                                              <Package size={16} />
+                                              <Package size={14} />
                                             </div> 
                                         }
                                       </div>
-                                      <div className="min-w-0">
-                                        <div className="font-semibold text-gray-900 text-sm">
+                                      <div className="min-w-0 flex-1">
+                                        <div className="font-semibold text-gray-900 text-sm truncate">
                                           {item.product_name || item.name || 'Product'}
                                         </div>
-                                        <div className="text-xs text-gray-600 mt-1">
-                                          {item.sku && `SKU: ${item.sku}`}
-                                          {item.sku && variant && ' • '}
-                                          {variant}
-                                        </div>
+                                        {(item.sku || variant) && (
+                                          <div className="text-xs text-gray-600 mt-0.5 truncate">
+                                            {item.sku && `SKU: ${item.sku}`}
+                                            {item.sku && variant && ' • '}
+                                            {variant}
+                                          </div>
+                                        )}
                                       </div>
                                     </div>
                                   </td>
-                                  <td className="p-4 text-right font-semibold text-gray-900 whitespace-nowrap">
+                                  <td className="p-3 text-right font-semibold text-gray-900 text-sm">
                                     {formatCurrency(getUnitExclusive(item))}
                                   </td>
-                                  <td className="p-4 text-center text-gray-700 whitespace-nowrap">
-                                    {getTaxPercent(item) !== null ? `${String(getTaxPercent(item))}%` : '—'}
+                                  <td className="p-3 text-center text-xs">
+                                    {getTaxPercent(item) !== null ? (
+                                      <span className="bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded font-semibold">
+                                        {String(getTaxPercent(item))}%
+                                      </span>
+                                    ) : (
+                                      <span className="text-gray-400">—</span>
+                                    )}
                                   </td>
-                                  <td className="p-4 text-center font-semibold text-gray-900 whitespace-nowrap">
-                                    {quantity}
+                                  <td className="p-3 text-center">
+                                    <span className="bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-semibold text-sm">
+                                      {quantity}
+                                    </span>
                                   </td>
-                                  <td className="p-4 text-right text-gray-700 whitespace-nowrap">
-                                    {taxAmount ? formatCurrency(taxAmount) : '—'}
-                                  </td>
-                                  <td className="p-4 text-right font-bold text-blue-600 whitespace-nowrap">
+                                  <td className="p-3 text-right font-bold text-blue-600">
                                     {formatCurrency(amount)}
                                   </td>
                                 </tr>
                               )
                             })}
-                          </tbody>
-                        </table>
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Addresses Section */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                    {/* Billing Address */}
-                    <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 bg-purple-50 rounded-lg flex items-center justify-center">
-                          <User size={18} className="text-purple-600" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-gray-900">Billing Address</h3>
-                          <p className="text-sm text-gray-600">Invoice destination</p>
-                        </div>
-                      </div>
-
-                      {displayedBilling ? (
-                        <div className="text-sm text-gray-700 space-y-2">
-                          <div className="font-semibold text-gray-900 text-base">
-                            {displayedBilling.recipient_name}
-                          </div>
-                          <div className="space-y-1">
-                            <p>{displayedBilling.address_line1}</p>
-                            {displayedBilling.address_line2 && <p>{displayedBilling.address_line2}</p>}
-                            <p>{displayedBilling.city}, {displayedBilling.state} {displayedBilling.postal_code}</p>
-                            <p>{displayedBilling.country}</p>
-                          </div>
-                          {displayedBilling.phone && (
-                            <div className="flex items-center gap-2 text-gray-600 mt-3 pt-3 border-t border-gray-100">
-                              <CreditCard size={14} />
-                              <span className="font-medium">{displayedBilling.phone}</span>
+                    {/* Addresses Section */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {/* Billing Address */}
+                      <div className="bg-white rounded-lg border border-purple-200 shadow-sm overflow-hidden">
+                        <div className="bg-gradient-to-r from-purple-500 to-pink-500 p-3 text-white">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                              <CreditCard size={14} className="text-white" />
                             </div>
-                          )}
-                          {(!billing && shipping) && (
-                            <div className="text-xs text-gray-500 mt-2">Same as shipping address</div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="text-center py-4 text-gray-500">
-                          No billing address provided
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Shipping Address */}
-                    <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-                      <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center">
-                          <MapPin size={18} className="text-green-600" />
-                        </div>
-                        <div>
-                          <h3 className="font-bold text-gray-900">Shipping Address</h3>
-                          <p className="text-sm text-gray-600">Delivery destination</p>
-                        </div>
-                      </div>
-
-                      {displayedShipping ? (
-                        <div className="text-sm text-gray-700 space-y-2">
-                          <div className="font-semibold text-gray-900 text-base">
-                            {displayedShipping.recipient_name}
-                          </div>
-                          <div className="space-y-1">
-                            <p>{displayedShipping.address_line1}</p>
-                            {displayedShipping.address_line2 && <p>{displayedShipping.address_line2}</p>}
-                            <p>{displayedShipping.city}, {displayedShipping.state} {displayedShipping.postal_code}</p>
-                            <p>{displayedShipping.country}</p>
-                          </div>
-                          {displayedShipping.phone && (
-                            <div className="flex items-center gap-2 text-gray-600 mt-3 pt-3 border-t border-gray-100">
-                              <CreditCard size={14} />
-                              <span className="font-medium">{displayedShipping.phone}</span>
+                            <div className="min-w-0">
+                              <h3 className="font-bold text-white text-sm truncate">Billing Address</h3>
                             </div>
-                          )}
-                          {(!shipping && billing) && (
-                            <div className="text-xs text-gray-500 mt-2">Same as billing address</div>
-                          )}
+                          </div>
                         </div>
-                      ) : (
-                        <div className="text-center py-4 text-gray-500">
-                          No shipping address provided
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </section>
+                        
+                        <div className="p-3">
 
-                {/* Right Column - Summary & Payment */}
-                <aside className="space-y-6">
-                  {/* Order Summary */}
-                    <div className="bg-white rounded-xl border border-gray-100 p-4 sm:p-6">
-                    <h3 className="font-bold text-gray-900 text-lg mb-4 flex items-center gap-2">
-                      <DollarSign size={18} className="text-blue-600" />
-                      Order Summary
-                    </h3>
-                    
-                      <div className="space-y-3 text-sm">
-                      <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                        <span className="text-gray-700 font-medium">Subtotal</span>
-                        <span className="font-semibold text-gray-900">
-                          {formatCurrency((order.items && order.items.length) ? derivedTotals.subtotal : (order.subtotal || order.items?.reduce((sum, item) => sum + ((Number(item.unit_price || item.price || 0)) * (Number(item.qty || 1))), 0) || 0))}
-                        </span>
-                      </div>
-                      
-                      <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                        <span className="text-gray-700 font-medium">Tax</span>
-                        <span className="font-semibold text-gray-900">
-                          {formatCurrency((order.items && order.items.length) ? derivedTotals.tax : (order.tax_amount || order.tax || 0))}
-                        </span>
-                      </div>
-                      
-                      <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                        <span className="text-gray-700 font-medium">Shipping</span>
-                        <span className="font-semibold text-gray-900">
-                          {Number(order.shipping_amount || order.shipping || 0) === 0 ? (
-                            <span className="text-green-600">FREE</span>
+                          {displayedBilling ? (
+                            <div>
+                              <div className="flex items-center gap-2 mb-2">
+                                <User size={14} className="text-purple-600 flex-shrink-0" />
+                                <span className="font-semibold text-gray-900 text-sm truncate">
+                                  {displayedBilling.recipient_name}
+                                </span>
+                              </div>
+                              <div className="space-y-1 text-gray-700 text-sm">
+                                <div className="flex items-start gap-2">
+                                  <MapPin size={12} className="text-gray-400 mt-0.5 flex-shrink-0" />
+                                  <div className="space-y-0.5 min-w-0">
+                                    <p className="break-words">{displayedBilling.address_line1}</p>
+                                    {displayedBilling.address_line2 && <p className="break-words">{displayedBilling.address_line2}</p>}
+                                    <p className="break-words">{displayedBilling.city}, {displayedBilling.state} {displayedBilling.postal_code}</p>
+                                    <p className="text-xs text-gray-600">{displayedBilling.country}</p>
+                                  </div>
+                                </div>
+                                {displayedBilling.phone && (
+                                  <div className="flex items-center gap-2 text-gray-600 pt-1.5 border-t border-gray-100">
+                                    <Phone size={12} className="text-purple-600 flex-shrink-0" />
+                                    <span className="text-sm truncate">{displayedBilling.phone}</span>
+                                  </div>
+                                )}
+                              </div>
+                              {(!billing && shipping) && (
+                                <div className="bg-blue-50 border border-blue-200 rounded p-2 mt-2">
+                                  <div className="flex items-center gap-1.5 text-blue-700 text-xs">
+                                    <ExternalLink size={10} className="flex-shrink-0" />
+                                    <span>Same as shipping address</span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           ) : (
-                            formatCurrency(order.shipping_amount || order.shipping || 0)
+                            <div className="text-center py-4">
+                              <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <AlertCircle className="text-gray-400" size={16} />
+                              </div>
+                              <p className="text-gray-500 text-xs">No billing address provided</p>
+                            </div>
                           )}
-                        </span>
-                      </div>
-                      
-                        {(order.discount_amount || order.discount) && (
-                        <div className="flex justify-between items-center py-2 border-b border-gray-100">
-                          <span className="text-gray-700 font-medium">Discount</span>
-                          <span className="font-semibold text-green-600">
-                            -{formatCurrency(order.discount_amount || order.discount)}
-                          </span>
-                        </div>
-                      )}
-                      
-                      <div className="pt-2">
-                          <div className="flex justify-between items-center font-bold text-lg">
-                          <span className="text-gray-900">Total Amount</span>
-                          <span className="text-blue-700 bg-white px-3 py-2 rounded-lg border border-gray-200">
-                            {formatCurrency(order.grand_total || order.total || order.total_amount)}
-                          </span>
-                        </div>
-                        <div className="text-gray-600 text-xs text-center mt-2 italic">
-                          Inclusive of all applicable taxes
                         </div>
                       </div>
-                    </div>
-                  </div>
 
-                  {/* Payment Information */}
-                  <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-6">
-                    <h3 className="font-bold text-gray-900 text-lg mb-4 flex items-center gap-2">
-                      <CreditCard size={18} className="text-purple-600" />
-                      Payment Information
-                    </h3>
-                    
-                    <div className="space-y-4 text-sm">
-                      <div>
-                        <div className="text-gray-600 text-xs uppercase tracking-wide font-semibold mb-1">
-                          Payment Method
-                        </div>
-                        <div className="font-semibold text-gray-900 capitalize">
-                          {(order.payment_method || order.payment?.method || '—').replace(/_/g, ' ')}
-                        </div>
-                      </div>
-                      
-                      {order.payment?.gateway_payment_id && (
-                        <div>
-                          <div className="text-gray-600 text-xs uppercase tracking-wide font-semibold mb-1">
-                            Transaction ID
-                          </div>
-                          <div className="font-mono text-xs bg-gray-50 px-2 py-1 rounded border">
-                            {order.payment.gateway_payment_id}
+                      {/* Shipping Address */}
+                      <div className="bg-white rounded-lg border border-green-200 shadow-sm overflow-hidden">
+                        <div className="bg-gradient-to-r from-green-500 to-emerald-500 p-3 text-white">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                              <Truck size={14} className="text-white" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="font-bold text-white text-sm truncate">Shipping Address</h3>
+                            </div>
                           </div>
                         </div>
-                      )}
-                      
-                      <div>
-                        <div className="text-gray-600 text-xs uppercase tracking-wide font-semibold mb-1">
-                          Payment Status
+                        
+                        <div className="p-3">
+
+                          {displayedShipping ? (
+                            <div>
+                              <div className="flex items-center gap-2 mb-2">
+                                <User size={14} className="text-green-600 flex-shrink-0" />
+                                <span className="font-semibold text-gray-900 text-sm truncate">
+                                  {displayedShipping.recipient_name}
+                                </span>
+                              </div>
+                              <div className="space-y-1 text-gray-700 text-sm">
+                                <div className="flex items-start gap-2">
+                                  <MapPin size={12} className="text-gray-400 mt-0.5 flex-shrink-0" />
+                                  <div className="space-y-0.5 min-w-0">
+                                    <p className="break-words">{displayedShipping.address_line1}</p>
+                                    {displayedShipping.address_line2 && <p className="break-words">{displayedShipping.address_line2}</p>}
+                                    <p className="break-words">{displayedShipping.city}, {displayedShipping.state} {displayedShipping.postal_code}</p>
+                                    <p className="text-xs text-gray-600">{displayedShipping.country}</p>
+                                  </div>
+                                </div>
+                                {displayedShipping.phone && (
+                                  <div className="flex items-center gap-2 text-gray-600 pt-1.5 border-t border-gray-100">
+                                    <Phone size={12} className="text-green-600 flex-shrink-0" />
+                                    <span className="text-sm truncate">{displayedShipping.phone}</span>
+                                  </div>
+                                )}
+                              </div>
+                              {(!shipping && billing) && (
+                                <div className="bg-blue-50 border border-blue-200 rounded p-2 mt-2">
+                                  <div className="flex items-center gap-1.5 text-blue-700 text-xs">
+                                    <ExternalLink size={10} className="flex-shrink-0" />
+                                    <span>Same as billing address</span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="text-center py-4">
+                              <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <AlertCircle className="text-gray-400" size={16} />
+                              </div>
+                              <p className="text-gray-500 text-xs">No shipping address provided</p>
+                            </div>
+                          )}
                         </div>
-                        <StatusBadge status={order.payment_status || order.payment?.status || 'pending'} />
                       </div>
                     </div>
-                  </div>
-                </aside>
+                  </section>
+
+                  {/* Right Column - Summary & Payment */}
+                  <aside className="space-y-3">
+                    {/* Order Summary */}
+                    <div className="bg-white rounded-lg border border-blue-200 shadow-sm overflow-hidden">
+                      <div className="bg-gradient-to-r from-blue-500 to-indigo-500 p-3 text-white">
+                        <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                          <div className="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <DollarSign size={14} className="text-white" />
+                          </div>
+                          <span className="truncate">Order Summary</span>
+                        </h3>
+                      </div>
+                      
+                      <div className="p-3">
+                        <div className="space-y-2">
+                          <div className="space-y-2">
+                            <div className="flex justify-between items-center py-1.5 border-b border-gray-100">
+                              <span className="text-gray-700 font-medium flex items-center gap-1.5 text-sm">
+                                <Package size={12} className="text-blue-500 flex-shrink-0" />
+                                <span>Subtotal</span>
+                              </span>
+                              <span className="font-semibold text-gray-900 text-sm">
+                                {formatCurrency((order.items && order.items.length) ? derivedTotals.subtotal : (order.subtotal || order.items?.reduce((sum, item) => sum + ((Number(item.unit_price || item.price || 0)) * (Number(item.qty || 1))), 0) || 0))}
+                              </span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center py-1.5 border-b border-gray-100">
+                              <span className="text-gray-700 font-medium flex items-center gap-1.5 text-sm">
+                                <FileText size={12} className="text-yellow-600 flex-shrink-0" />
+                                <span>Tax</span>
+                              </span>
+                              <span className="font-semibold text-gray-900 text-sm">
+                                {formatCurrency((order.items && order.items.length) ? derivedTotals.tax : (order.tax_amount || order.tax || 0))}
+                              </span>
+                            </div>
+                            
+                            <div className="flex justify-between items-center py-1.5 border-b border-gray-100">
+                              <span className="text-gray-700 font-medium flex items-center gap-1.5 text-sm">
+                                <Truck size={12} className="text-purple-600 flex-shrink-0" />
+                                <span>Shipping</span>
+                              </span>
+                              <span className="font-semibold text-gray-900 text-sm">
+                                {Number(order.shipping_amount || order.shipping || 0) === 0 ? (
+                                  <span className="text-green-600 bg-green-50 px-2 py-0.5 rounded text-xs font-bold">FREE</span>
+                                ) : (
+                                  formatCurrency(order.shipping_amount || order.shipping || 0)
+                                )}
+                              </span>
+                            </div>
+                            
+                            {(order.discount_amount || order.discount) && (
+                              <div className="flex justify-between items-center py-1.5 border-b border-gray-100">
+                                <span className="text-gray-700 font-medium flex items-center gap-1.5 text-sm">
+                                  <Star size={12} className="text-orange-500 flex-shrink-0" />
+                                  <span>Discount</span>
+                                </span>
+                                <span className="font-semibold text-green-600 text-sm">
+                                  -{formatCurrency(order.discount_amount || order.discount)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          
+                          <div className="bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg p-3 border border-green-200">
+                            <div className="flex justify-between items-center">
+                              <span className="font-bold text-gray-900 text-base">Total Amount</span>
+                              <span className="font-bold text-lg text-green-600 bg-white px-3 py-1.5 rounded-lg shadow-sm">
+                                {formatCurrency(order.grand_total || order.total || order.total_amount)}
+                              </span>
+                            </div>
+                            <div className="text-gray-600 text-xs text-center mt-1">
+                              Inclusive of all applicable taxes
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Payment Information */}
+                    <div className="bg-white rounded-lg border border-purple-200 shadow-sm overflow-hidden">
+                      <div className="bg-gradient-to-r from-purple-500 to-pink-500 p-3 text-white">
+                        <h3 className="font-bold text-white text-sm flex items-center gap-2">
+                          <div className="w-7 h-7 bg-white/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                            <CreditCard size={14} className="text-white" />
+                          </div>
+                          <span className="truncate">Payment Details</span>
+                        </h3>
+                      </div>
+                      
+                      <div className="p-3 space-y-2">
+                        <div className="bg-gray-50 rounded p-2">
+                          <div className="text-gray-600 text-xs font-medium mb-1 flex items-center gap-1.5">
+                            <CreditCard size={10} className="text-purple-600 flex-shrink-0" />
+                            <span>Payment Method</span>
+                          </div>
+                          <div className="font-semibold text-gray-900 text-sm capitalize">
+                            {(order.payment_method || order.payment?.method || '—').replace(/_/g, ' ')}
+                          </div>
+                        </div>
+                        
+                        {order.payment?.gateway_payment_id && (
+                          <div className="bg-gray-50 rounded p-2">
+                            <div className="text-gray-600 text-xs font-medium mb-1 flex items-center gap-1.5">
+                              <FileText size={10} className="text-purple-600 flex-shrink-0" />
+                              <span>Transaction ID</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <div className="font-mono text-xs bg-white px-2 py-1 rounded border flex-1 break-all min-w-0">
+                                {order.payment.gateway_payment_id}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  navigator.clipboard.writeText(order.payment.gateway_payment_id)
+                                  toast.success('Transaction ID copied!')
+                                }}
+                                className="p-1 text-purple-600 hover:text-purple-700 hover:bg-purple-50 rounded transition-colors flex-shrink-0"
+                              >
+                                <Copy size={12} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        
+                        <div className="bg-gray-50 rounded p-2">
+                          <div className="text-gray-600 text-xs font-medium mb-2 flex items-center gap-1.5">
+                            <Shield size={10} className="text-purple-600 flex-shrink-0" />
+                            <span>Payment Status</span>
+                          </div>
+                          <StatusBadge 
+                            status={order.payment_status || order.payment?.status || 'pending'} 
+                            showProgress={true}
+                            className="w-full"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
               </main>
             </div>
           )}

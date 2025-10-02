@@ -1,10 +1,20 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import ProductCard from '../components/ProductCard';
 import CategoryCard from '../components/common/CategoryCard';
 import HomeBannerCrousel from '../components/common/HomeBannerCrousel';
-import Breadcrumb from '../components/Breadcrumb';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, FreeMode } from 'swiper/modules';
+import { 
+  Truck, 
+  Shield, 
+  RotateCcw, 
+  Headphones,
+  Star,
+  TrendingUp,
+  Gift,
+  Mail
+} from 'lucide-react';
 import 'swiper/css';
 import 'swiper/css/free-mode';
 import 'swiper/css/autoplay';
@@ -14,15 +24,13 @@ const Home = () => {
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         // Fetch products and categories from API
         const [productsRes, categoriesRes] = await Promise.all([
-          api.productsList(`limit=12&page=${page}`),
+          api.productsList('limit=12'),
           api.getCategories()
         ]);
 
@@ -30,10 +38,8 @@ const Home = () => {
         const productsData = productsRes?.data || productsRes;
         if (Array.isArray(productsData)) {
           setFeaturedProducts(productsData);
-          setTotalPages(Math.ceil(productsData.length / 12));
         } else if (productsData?.products) {
           setFeaturedProducts(productsData.products || []);
-          setTotalPages(productsData.pagination?.total_pages || Math.ceil((productsData.total || 0) / 12));
         } else {
           setFeaturedProducts([]);
         }
@@ -48,8 +54,9 @@ const Home = () => {
         setLoading(false);
       }
     };
+
     fetchData();
-  }, [page]);
+  }, []);
 
   if (loading) {
     return (
@@ -65,10 +72,10 @@ const Home = () => {
         {/* Banner Carousel */}
         <HomeBannerCrousel />
         
-        {/* Categories Section with Swiper */}
+        {/* Categories Section */}
         {categories.length > 0 && (
           <section className="mb-12">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6 mt-2">Shop by Category</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">Shop by Category</h2>
             <div className="relative">
               <Swiper
                 modules={[FreeMode, Autoplay]}
@@ -119,48 +126,23 @@ const Home = () => {
         )}
 
         {/* Featured Products Section */}
-        <section>
+        <section className="mb-16">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Featured Products</h2>
-            <a 
-              href="/products" 
+            <Link 
+              to="/products" 
               className="text-indigo-600 hover:text-indigo-700 font-medium text-sm"
             >
               View all products →
-            </a>
+            </Link>
           </div>
           
           {featuredProducts.length > 0 ? (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
-                {featuredProducts.map(product => (
-                  <ProductCard key={product.product_id || product.id} product={product} />
-                ))}
-              </div>
-              
-              {/* Pagination Controls */}
-              {totalPages > 1 && (
-                <div className="flex justify-center mt-8 gap-2">
-                  <button
-                    className="px-4 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    onClick={() => setPage(page - 1)}
-                    disabled={page === 1}
-                  >
-                    Previous
-                  </button>
-                  <span className="px-4 py-2 text-gray-700 flex items-center">
-                    Page {page} of {totalPages}
-                  </span>
-                  <button
-                    className="px-4 py-2 rounded-lg bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    onClick={() => setPage(page + 1)}
-                    disabled={page === totalPages}
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+              {featuredProducts.map(product => (
+                <ProductCard key={product.product_id || product.id} product={product} />
+              ))}
+            </div>
           ) : (
             <div className="text-center py-12">
               <div className="w-24 h-24 mx-auto mb-4 bg-gray-200 rounded-full flex items-center justify-center">
@@ -172,35 +154,6 @@ const Home = () => {
           )}
         </section>
 
-        {/* Additional Sections - You can add more as needed */}
-        <section className="mt-16 bg-white rounded-xl p-8 shadow-sm">
-          <div className="text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Why Choose Anpurna Vision?</h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-8">
-              <div className="text-center">
-                <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl">🚚</span>
-                </div>
-                <h3 className="font-semibold text-gray-900 mb-2">Free Shipping</h3>
-                <p className="text-gray-600 text-sm">Free shipping on orders over ₹500</p>
-              </div>
-              <div className="text-center">
-                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl">🔒</span>
-                </div>
-                <h3 className="font-semibold text-gray-900 mb-2">Secure Payment</h3>
-                <p className="text-gray-600 text-sm">Your payment information is encrypted and secure</p>
-              </div>
-              <div className="text-center">
-                <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-2xl">⭐</span>
-                </div>
-                <h3 className="font-semibold text-gray-900 mb-2">Quality Products</h3>
-                <p className="text-gray-600 text-sm">Carefully curated products for the best experience</p>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );
