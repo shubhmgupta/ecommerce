@@ -961,15 +961,16 @@ const ProductsHeader = React.memo(({
 
         {/* Active Filters Count & Clear Button (Desktop) */}
         {activeFiltersCount > 0 && (
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-3">
             <span className="text-sm text-gray-600 whitespace-nowrap">
               {activeFiltersCount} filter{activeFiltersCount !== 1 ? 's' : ''} active
             </span>
             <button
               onClick={clearAllFilters}
-              className="text-sm text-orange-600 hover:text-orange-700 font-medium whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors text-sm font-medium shadow-sm"
             >
-              Clear all
+              <X size={14} />
+              <span>Clear all</span>
             </button>
           </div>
         )}
@@ -990,9 +991,13 @@ const ProductsHeader = React.memo(({
         {activeFiltersCount > 0 && (
           <button
             onClick={clearAllFilters}
-            className="sm:hidden text-sm text-orange-600 hover:text-orange-700 font-medium text-center py-1"
+            className="sm:hidden inline-flex items-center justify-center gap-2 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors text-sm font-medium shadow-sm"
           >
-            Clear all {activeFiltersCount} filter{activeFiltersCount !== 1 ? 's' : ''}
+            <X size={14} />
+            <span>Clear all</span>
+            <span className="ml-1 inline-flex items-center justify-center w-5 h-5 rounded-full bg-white text-orange-700 border border-orange-300 text-[11px]">
+              {activeFiltersCount}
+            </span>
           </button>
         )}
       </div>
@@ -1083,9 +1088,10 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
           {hasActiveFilters && (
             <button
               onClick={clearFilters}
-              className="text-sm text-orange-600 hover:text-orange-700 font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors text-sm font-medium shadow-sm"
             >
-              Clear all
+              <X size={14} />
+              <span>Clear all</span>
             </button>
           )}
         </div>
