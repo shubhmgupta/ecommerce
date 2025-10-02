@@ -1062,7 +1062,7 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
         lg:w-80 xl:w-96
         lg:sticky lg:top-4 lg:p-8
         ${showMobileFilters 
-          ? 'fixed top-0 left-0 right-0 sm:right-auto sm:w-80 md:w-96 h-full z-40 overflow-y-auto pt-16 p-4 sm:p-6 lg:relative lg:h-fit lg:p-8' 
+          ? 'fixed top-0 left-0 right-0 sm:right-auto sm:w-80 md:w-96 h-full z-40 overflow-y-auto p-4 sm:p-6 lg:relative lg:h-fit lg:p-8' 
           : 'hidden lg:block'
         }
       `}>
@@ -1148,7 +1148,7 @@ const ProductsContent = React.memo(({ showMobileFilters, onMobileFiltersToggle, 
         };
 
         return (
-          <div className="container mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-6 sm:pt-20 sm:pb-8 w-full max-w-none">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 w-full max-w-none">
             <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
               {/* Filter Sidebar */}
               <FilterSidebar 
