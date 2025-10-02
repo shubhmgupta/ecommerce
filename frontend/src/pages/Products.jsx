@@ -559,50 +559,29 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
   const sliderContainerRef = useRef(null);
 
     // Update local state when props change
-    useEffect(() => {
-        setMinVal(minValue ? Number(minValue) : min);
-        setMaxVal(maxValue ? Number(maxValue) : max);
-    }, [minValue, maxValue, min, max]);
+  useEffect(() => {
+    if (activeSlider !== null) return;
+    setMinVal(minValue ? Number(minValue) : min);
+    setMaxVal(maxValue ? Number(maxValue) : max);
+  }, [minValue, maxValue, min, max, activeSlider]);
 
   const handleMinChange = useCallback((e) => {
     const raw = Number(e.target.value);
-    let newMin = Math.max(min, Math.min(raw, max));
-
-    // If min crosses or meets max, push max forward
-    if (newMin > maxVal - step) {
-      let newMax = Math.min(max, newMin + step);
-      // If we're at the end, keep spacing by pulling min back if needed
-      if (newMax - newMin < step) {
-        newMin = Math.max(min, newMax - step);
-      }
-      setMinVal(newMin);
-      setMaxVal(newMax);
-      onChange(newMin, newMax);
-    } else {
-      setMinVal(newMin);
-      onChange(newMin, maxVal);
-    }
-  }, [min, max, maxVal, step, onChange]);
+    const newValue = Math.max(min, Math.min(raw, max));
+    
+    setMinVal(newValue);
+    // Always use the actual min/max regardless of which is smaller
+    onChange(Math.min(newValue, maxVal), Math.max(newValue, maxVal));
+  }, [min, max, maxVal, onChange]);
 
   const handleMaxChange = useCallback((e) => {
     const raw = Number(e.target.value);
-    let newMax = Math.max(min, Math.min(raw, max));
-
-    // If max crosses or meets min, push min backward
-    if (newMax < minVal + step) {
-      let newMin = Math.max(min, newMax - step);
-      // If we're at the start, keep spacing by pushing max forward if needed
-      if (newMax - newMin < step) {
-        newMax = Math.min(max, newMin + step);
-      }
-      setMinVal(newMin);
-      setMaxVal(newMax);
-      onChange(newMin, newMax);
-    } else {
-      setMaxVal(newMax);
-      onChange(minVal, newMax);
-    }
-  }, [min, max, minVal, step, onChange]);
+    const newValue = Math.max(min, Math.min(raw, max));
+    
+    setMaxVal(newValue);
+    // Always use the actual min/max regardless of which is smaller
+    onChange(Math.min(minVal, newValue), Math.max(minVal, newValue));
+  }, [min, max, minVal, onChange]);
 
     // Handle mouse/touch events to manage z-index
     const handleMinPointerDown = useCallback(() => {
@@ -648,7 +627,12 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
 
   const minPercent = ((minVal - min) / (max - min)) * 100;
   const maxPercent = ((maxVal - min) / (max - min)) * 100;
-  // Hit areas: min covers left..max thumb, max covers min thumb..right
+  
+  // Calculate actual range for visual fill (handles crossing)
+  const actualMin = Math.min(minVal, maxVal);
+  const actualMax = Math.max(minVal, maxVal);
+  const actualMinPercent = ((actualMin - min) / (max - min)) * 100;
+  const actualMaxPercent = ((actualMax - min) / (max - min)) * 100;
 
   // Container-level hover detection to decide which thumb should be on top before click
   const handleContainerPointerMove = useCallback((e) => {
@@ -701,8 +685,8 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
             <div
                 className="unified-fill"
                 style={{
-                    left: `${minPercent}%`,
-          width: `${Math.max(0, maxPercent - minPercent)}%`
+                    left: `${actualMinPercent}%`,
+                    width: `${actualMaxPercent - actualMinPercent}%`
                 }}
             ></div>
             <input
@@ -719,7 +703,7 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
                 className="unified-input min-input"
                 aria-label="Minimum price"
         style={{ 
-      zIndex: activeSlider === 'min' || (!activeSlider && hoveredSlider === 'min') ? 20 : 10,
+      zIndex: activeSlider === 'min' || (!activeSlider && hoveredSlider === 'min') ? 30 : 15,
           left: 0,
           right: 0
         }}
@@ -738,7 +722,7 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
                 className="unified-input max-input"
                 aria-label="Maximum price"
         style={{ 
-      zIndex: activeSlider === 'max' || (!activeSlider && hoveredSlider === 'max') ? 20 : 10,
+      zIndex: activeSlider === 'max' || (!activeSlider && hoveredSlider === 'max') ? 30 : 15,
           left: 0,
           right: 0
         }}
@@ -873,14 +857,7 @@ const sliderStyles = `
     border-color: #b91c1c;
   }
   
-  /* Z-index Management - Dynamic via React state */
-  .unified-input.min-input {
-    z-index: 3;
-  }
-  
-  .unified-input.max-input {
-    z-index: 4;
-  }
+  /* Z-index Management - Handled dynamically via React state inline styles */
 
   /* Ensure thumbs respond to hover for better UX */
   .unified-input:hover {
