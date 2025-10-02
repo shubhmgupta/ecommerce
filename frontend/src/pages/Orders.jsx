@@ -115,12 +115,35 @@ const StatusBadge = ({ status, showProgress = false }) => {
 const OrderItemCard = ({ item, isPreview = false }) => {
   const getImageUrl = (item) => {
     try {
-      if (item.product_image) return item.product_image
-      if (item.image_url) return item.image_url
-      if (item.product?.images?.[0]?.image_url) return item.product.images[0].image_url
-      return ''
+      // Try multiple image sources
+      const imageSources = [
+        item.product_image,
+        item.image_url,
+        item.product?.image_url,
+        item.product?.images?.[0]?.image_url,
+        item.product?.images?.[0]?.url,
+        `/storage/products/${item.product?.id}_1.jpg`,
+        `/storage/products/${item.product?.id}.jpg`
+      ]
+      
+      for (const source of imageSources) {
+        if (source && typeof source === 'string' && source.trim() !== '') {
+          // Handle relative URLs by adding the base URL
+          if (source.startsWith('/')) {
+            return `${window.location.origin}${source}`
+          }
+          // Return absolute URLs as is
+          if (source.startsWith('http')) {
+            return source
+          }
+          // Handle other relative paths
+          return `${window.location.origin}/${source}`
+        }
+      }
+      
+      return 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=No+Image'
     } catch (e) {
-      return ''
+      return 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=Error'
     }
   }
 
@@ -133,12 +156,18 @@ const OrderItemCard = ({ item, isPreview = false }) => {
     <div className={`flex items-center gap-3 p-3 ${isPreview ? 'bg-white border border-gray-100' : 'bg-gray-50'} rounded-xl hover:shadow-sm transition-shadow`}>
       <div className="flex-shrink-0 relative">
         <img 
-          src={imageUrl || '/api/placeholder/60/60'} 
+          src={imageUrl} 
           alt={productName}
-          className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded-xl border border-gray-200 shadow-sm"
+          className="w-12 h-12 sm:w-16 sm:h-16 object-cover rounded-xl border border-gray-200 shadow-sm bg-gray-100"
           onError={(e) => {
-            e.target.src = '/api/placeholder/60/60'
+            if (e.target.src !== 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=No+Image') {
+              e.target.src = 'https://via.placeholder.com/60x60/f3f4f6/9ca3af?text=No+Image'
+            }
           }}
+          onLoad={(e) => {
+            e.target.classList.add('opacity-100')
+          }}
+          style={{ opacity: 0.8 }}
         />
         <div className="absolute -top-1 -right-1 bg-indigo-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">
           {quantity}
@@ -329,15 +358,24 @@ const OrderCard = ({ order }) => {
         {/* Items Preview for Desktop */}
         {items && items.length > 0 && (
           <div className="mt-4 pt-4 border-t border-gray-100">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-gray-900">
+            <div className="flex items-center justify-between mb-3 gap-2">
+              <h3 className="text-sm font-semibold text-gray-900 flex-shrink-0">
                 Order Items ({items.length})
               </h3>
               <button
                 onClick={() => setShowItems(!showItems)}
-                className="text-indigo-600 hover:text-indigo-700 font-medium text-sm transition-colors"
+                className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 hover:text-indigo-700 border border-indigo-200 rounded-lg transition-all duration-200 shadow-sm hover:shadow focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
               >
-                {showItems ? 'Hide' : 'Show'} Items
+                <svg 
+                  className={`w-3 h-3 sm:w-4 sm:h-4 transition-transform duration-200 ${showItems ? 'rotate-180' : ''}`} 
+                  fill="none" 
+                  stroke="currentColor" 
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+                <span className="hidden xs:inline">{showItems ? 'Hide' : 'Show'}</span>
+                <span className="xs:hidden">{showItems ? '↑' : '↓'}</span>
               </button>
             </div>
             
