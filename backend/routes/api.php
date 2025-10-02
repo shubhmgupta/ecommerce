@@ -55,6 +55,14 @@ Route::get('tracking/{shipment}',[\App\Http\Controllers\API\TrackingController::
 
 Route::middleware('auth:sanctum')->group(function(){
     Route::post('checkout',[CheckoutController::class,'checkout']);
+    
+    // User profile management
+    Route::get('profile', [\App\Http\Controllers\API\UserController::class, 'profile']);
+    Route::put('profile', [\App\Http\Controllers\API\UserController::class, 'updateProfile']);
+    Route::put('profile/password', [\App\Http\Controllers\API\UserController::class, 'updatePassword']);
+    Route::get('profile/stats', [\App\Http\Controllers\API\UserController::class, 'stats']);
+    Route::get('profile/health', [\App\Http\Controllers\API\UserController::class, 'accountHealth']);
+    
     // user's orders
     Route::get('orders',[\App\Http\Controllers\API\OrderController::class,'index']);
     Route::get('orders/{id}',[\App\Http\Controllers\API\OrderController::class,'show']);
