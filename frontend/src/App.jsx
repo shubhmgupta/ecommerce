@@ -15,6 +15,9 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
 import AccountAddresses from './pages/AccountAddresses'
+import Payments from './pages/Payments'
+
+import AccountInsights from './pages/AccountInsights'
 import AdminProducts from './pages/AdminProducts'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminLayout from './pages/admin/AdminLayout'
@@ -104,6 +107,10 @@ function InnerApp(){
               <Route path="/account" element={<RequireAuth><Profile /></RequireAuth>} />
               <Route path="/account/profile" element={<RequireAuth><Profile /></RequireAuth>} />
               <Route path="/account/addresses" element={<RequireAuth><AccountAddresses /></RequireAuth>} />
+              <Route path="/payments" element={<RequireAuth><Payments /></RequireAuth>} />
+              <Route path="/account/payments" element={<RequireAuth><Payments /></RequireAuth>} />
+
+              <Route path="/account/insights" element={<RequireAuth><AccountInsights /></RequireAuth>} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
             </Routes>

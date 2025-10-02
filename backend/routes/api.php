@@ -28,6 +28,8 @@ use App\Http\Controllers\API\Admin\ProductAdminController;
 use App\Http\Controllers\API\Admin\CategoryAdminController;
 use App\Http\Controllers\API\Admin\AttributeDefinitionAdminController;
 use App\Http\Controllers\API\Admin\AttributeValueAdminController;
+use App\Http\Controllers\API\PaymentMethodController;
+use App\Http\Controllers\API\PaymentOptionController;
 use App\Http\Controllers\API\Admin\ProductAttributeAdminController;
 use App\Http\Controllers\API\PaymentController;
 
@@ -71,6 +73,11 @@ Route::middleware('auth:sanctum')->group(function(){
     Route::post('addresses',[AddressController::class,'store']);
     Route::put('addresses/{id}',[AddressController::class,'update']);
     Route::delete('addresses/{id}',[AddressController::class,'destroy']);
+    
+    // payment methods (user)
+    Route::resource('payment-methods', PaymentMethodController::class);
+    Route::patch('payment-methods/{id}/default', [PaymentMethodController::class, 'setDefault']);
+    
     // user's payments
     Route::get('my/payments',[PaymentController::class,'index']);
     Route::get('my/payments/{id}',[PaymentController::class,'show']);
@@ -114,12 +121,25 @@ Route::middleware(['auth:sanctum','is_admin'])->prefix('admin')->group(function(
     Route::get('webhook-events', [\App\Http\Controllers\API\Admin\WebhookEventAdminController::class, 'index']);
     Route::get('webhook-events/{id}', [\App\Http\Controllers\API\Admin\WebhookEventAdminController::class, 'show']);
     Route::post('webhook-events/{id}/replay', [\App\Http\Controllers\API\Admin\WebhookEventAdminController::class, 'replay']);
+    
+    // Payment options admin management
+    Route::get('payment-options', [PaymentOptionController::class, 'adminIndex']);
+    Route::post('payment-options', [PaymentOptionController::class, 'store']);
+    Route::put('payment-options/{id}', [PaymentOptionController::class, 'update']);
+    Route::patch('payment-options/{id}/toggle', [PaymentOptionController::class, 'toggle']);
+    Route::delete('payment-options/{id}', [PaymentOptionController::class, 'destroy']);
 });
 
 // Public coupon check
 Route::get('coupons/{code}',[\App\Http\Controllers\API\Admin\CouponAdminController::class,'show']);
 // Coupon validation (returns per-user remaining when authenticated). Accepts optional ?subtotal=.
 Route::get('coupons/{code}/validate',[\App\Http\Controllers\API\Admin\CouponAdminController::class,'validateCoupon']);
+
+// Public payment options (available for customers)
+Route::get('payment-options', [PaymentOptionController::class, 'index']);
+Route::get('payment-options/grouped', [PaymentOptionController::class, 'grouped']);
+Route::get('payment-options/{id}', [PaymentOptionController::class, 'show']);
+Route::post('payment-options/{id}/calculate-fees', [PaymentOptionController::class, 'calculateFees']);
 
 // Payment gateway webhooks (public endpoints)
 Route::post('webhooks/payments/{gateway}', [\App\Http\Controllers\API\PaymentWebhookController::class, 'handle']);
