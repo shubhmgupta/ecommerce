@@ -30,4 +30,14 @@ class Order extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+    
+    public function shippingAddress()
+    {
+        return $this->belongsTo(Address::class, 'shipping_address_id', 'address_id');
+    }
+    
+    public function billingAddress()
+    {
+        return $this->belongsTo(Address::class, 'billing_address_id', 'address_id');
+    }
 }

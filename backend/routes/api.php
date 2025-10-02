@@ -98,10 +98,19 @@ Route::middleware(['auth:sanctum','is_admin'])->prefix('admin')->group(function(
     Route::post('products/{product}/variants',[ProductAdminController::class,'addVariant']);
     Route::delete('products/{product}/variants/{variant}',[ProductAdminController::class,'deleteVariant']);
     Route::post('products/{product}/images',[ProductAdminController::class,'addImage']);
+    
+    // Admin Dashboard
+    Route::get('dashboard/stats', [\App\Http\Controllers\API\Admin\AdminDashboardController::class, 'stats']);
+    Route::get('dashboard/profile', [\App\Http\Controllers\API\Admin\AdminDashboardController::class, 'profile']);
+    Route::get('dashboard/overview', [\App\Http\Controllers\API\Admin\AdminDashboardController::class, 'systemOverview']);
+    
     // Orders admin
     Route::get('orders',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'index']);
+    Route::get('orders/stats',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'stats']);
     Route::get('orders/{order}',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'show']);
     Route::put('orders/{order}',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'update']);
+    Route::patch('orders/{order}/status',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'updateStatus']);
+    Route::patch('orders/bulk-status',[\App\Http\Controllers\API\Admin\OrdersAdminController::class,'bulkUpdateStatus']);
     // payments admin
     Route::get('payments',[PaymentController::class,'adminIndex']);
     Route::put('payments/{id}',[PaymentController::class,'update']);

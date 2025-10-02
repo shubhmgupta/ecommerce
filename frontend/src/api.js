@@ -441,6 +441,97 @@ export const adminUpdatePaymentOption = (id, payload) => request(`/admin/payment
 export const adminTogglePaymentOption = (id) => request(`/admin/payment-options/${id}/toggle`, { method: 'PATCH' })
 export const adminDeletePaymentOption = (id) => request(`/admin/payment-options/${id}`, { method: 'DELETE' })
 
+// Admin Orders Management - Fetch ALL orders from ALL users across ALL time
+export const adminGetAllOrders = async (page = 1, limit = 50, filters = {}) => {
+  try {
+    const params = new URLSearchParams({
+      page: page.toString(),
+      limit: limit.toString(),
+      // Ensure we get ALL orders without time restrictions
+      include_all_time: 'true',
+      include_all_users: 'true',
+      include_historical: 'true',
+      no_date_filter: 'true',
+      ...filters
+    })
+    const response = await request(`/admin/orders?${params}`)
+    return response?.data || response || { orders: [], total: 0, totalPages: 1 }
+  } catch (e) {
+    console.warn('Failed to fetch admin orders:', e)
+    if (e && (e.status === 404 || e.status === 401)) return { orders: [], total: 0, totalPages: 1 }
+    throw e
+  }
+}
+
+export const adminGetOrderDetails = async (orderId) => {
+  if (!orderId) throw { status: 400, data: { message: 'Missing order ID' } }
+  return request(`/admin/orders/${encodeURIComponent(orderId)}`)
+}
+
+export const adminUpdateOrderStatus = async (orderId, status) => {
+  if (!orderId || !status) throw { status: 400, data: { message: 'Missing order ID or status' } }
+  return request(`/admin/orders/${encodeURIComponent(orderId)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status })
+  })
+}
+
+export const adminBulkUpdateOrderStatus = async (orderIds, status) => {
+  if (!orderIds?.length || !status) throw { status: 400, data: { message: 'Missing order IDs or status' } }
+  return request('/admin/orders/bulk-status', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ order_ids: orderIds, status })
+  })
+}
+
+export const adminDeleteOrder = async (orderId) => {
+  if (!orderId) throw { status: 400, data: { message: 'Missing order ID' } }
+  return request(`/admin/orders/${encodeURIComponent(orderId)}`, { method: 'DELETE' })
+}
+
+export const adminGetOrderStats = async () => {
+  try {
+    const response = await request('/admin/orders/stats')
+    return response?.data || response || {}
+  } catch (e) {
+    console.warn('Failed to fetch admin order stats:', e)
+    return {}
+  }
+}
+
+// Admin Dashboard APIs
+export const adminGetDashboardStats = async () => {
+  try {
+    const response = await request('/admin/dashboard/stats')
+    return response?.data || response || {}
+  } catch (e) {
+    console.warn('Failed to fetch admin dashboard stats:', e)
+    return {}
+  }
+}
+
+export const adminGetProfile = async () => {
+  try {
+    const response = await request('/admin/dashboard/profile')
+    return response?.data || response || {}
+  } catch (e) {
+    console.warn('Failed to fetch admin profile:', e)
+    return {}
+  }
+}
+
+export const adminGetSystemOverview = async () => {
+  try {
+    const response = await request('/admin/dashboard/overview')
+    return response?.data || response || {}
+  } catch (e) {
+    console.warn('Failed to fetch system overview:', e)
+    return {}
+  }
+}
+
 export default { 
   productsList, getCategories, productDetail, getCart, addCartItem, removeCartItem, checkout, 
   login, register, getUserProfile, updateUserProfile, updateUserPassword, getUserStats, getAccountHealth, 
@@ -449,5 +540,7 @@ export default {
   getPaymentOptions, getPaymentOptionsGrouped, getPaymentOptionDetails, calculatePaymentFees,
   getTransactionHistory, getAvailablePaymentOptions,
   adminGetPaymentOptions, adminCreatePaymentOption, adminUpdatePaymentOption, adminTogglePaymentOption, adminDeletePaymentOption,
+  adminGetAllOrders, adminGetOrderDetails, adminUpdateOrderStatus, adminBulkUpdateOrderStatus, adminDeleteOrder, adminGetOrderStats,
+  adminGetDashboardStats, adminGetProfile, adminGetSystemOverview,
   request 
 }
