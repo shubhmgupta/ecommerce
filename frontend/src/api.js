@@ -374,4 +374,65 @@ export const getAccountHealth = async () => {
 
 export const adminProducts = (token) => request('/admin/products', { headers: {'Authorization':'Bearer '+token} })
 
-export default { productsList, getCategories, productDetail, getCart, addCartItem, removeCartItem, checkout, login, register, getUserProfile, updateUserProfile, updateUserPassword, getUserStats, getAccountHealth, adminProducts, request }
+// Payment Methods API - User's saved payment methods
+export const getPaymentMethods = () => request('/payment-methods')
+export const addPaymentMethod = (payload) => request('/payment-methods', { 
+  method: 'POST', 
+  headers: {'Content-Type':'application/json'}, 
+  body: JSON.stringify(payload) 
+})
+export const updatePaymentMethod = (id, payload) => request(`/payment-methods/${id}`, { 
+  method: 'PUT', 
+  headers: {'Content-Type':'application/json'}, 
+  body: JSON.stringify(payload) 
+})
+export const deletePaymentMethod = (id) => request(`/payment-methods/${id}`, { method: 'DELETE' })
+export const setDefaultPaymentMethod = (id) => request(`/payment-methods/${id}/default`, { method: 'PATCH' })
+
+// Payment Options API - Available payment options for customers
+export const getPaymentOptions = (amount = null) => {
+  const params = amount ? `?amount=${amount}` : ''
+  return request(`/payment-options${params}`)
+}
+export const getPaymentOptionsGrouped = (amount = null) => {
+  const params = amount ? `?amount=${amount}` : ''
+  return request(`/payment-options/grouped${params}`)
+}
+export const getPaymentOptionDetails = (id) => request(`/payment-options/${id}`)
+export const calculatePaymentFees = (id, amount) => request(`/payment-options/${id}/calculate-fees`, {
+  method: 'POST',
+  headers: {'Content-Type':'application/json'},
+  body: JSON.stringify({ amount })
+})
+
+// Transaction History API (for user's payment history)
+export const getTransactionHistory = () => request('/my/payments')
+
+// Alias for backward compatibility
+export const getAvailablePaymentOptions = getPaymentOptions
+
+// Admin Payment Options API (for admin panel)
+export const adminGetPaymentOptions = () => request('/admin/payment-options')
+export const adminCreatePaymentOption = (payload) => request('/admin/payment-options', {
+  method: 'POST',
+  headers: {'Content-Type':'application/json'},
+  body: JSON.stringify(payload)
+})
+export const adminUpdatePaymentOption = (id, payload) => request(`/admin/payment-options/${id}`, {
+  method: 'PUT',
+  headers: {'Content-Type':'application/json'},
+  body: JSON.stringify(payload)
+})
+export const adminTogglePaymentOption = (id) => request(`/admin/payment-options/${id}/toggle`, { method: 'PATCH' })
+export const adminDeletePaymentOption = (id) => request(`/admin/payment-options/${id}`, { method: 'DELETE' })
+
+export default { 
+  productsList, getCategories, productDetail, getCart, addCartItem, removeCartItem, checkout, 
+  login, register, getUserProfile, updateUserProfile, updateUserPassword, getUserStats, getAccountHealth, 
+  adminProducts, 
+  getPaymentMethods, addPaymentMethod, updatePaymentMethod, deletePaymentMethod, setDefaultPaymentMethod,
+  getPaymentOptions, getPaymentOptionsGrouped, getPaymentOptionDetails, calculatePaymentFees,
+  getTransactionHistory, getAvailablePaymentOptions,
+  adminGetPaymentOptions, adminCreatePaymentOption, adminUpdatePaymentOption, adminTogglePaymentOption, adminDeletePaymentOption,
+  request 
+}

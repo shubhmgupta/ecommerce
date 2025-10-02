@@ -55,219 +55,102 @@ export default function Payments() {
     bankAccount: '',
     ifscCode: '',
     accountHolder: '',
+    walletProvider: '',
+    walletIdentifier: '',
     isDefault: false
   })
 
-  useEffect(() => {
-    fetchPaymentData()
-  }, [])
+  // Helper functions
+  const formatExpiryDate = (value) => {
+    // Remove all non-digits
+    let cleaned = value.replace(/\D/g, '')
+    
+    // Add slash after MM
+    if (cleaned.length >= 2) {
+      cleaned = cleaned.substring(0, 2) + '/' + cleaned.substring(2, 4)
+    }
+    
+    return cleaned
+  }
 
-  const fetchPaymentData = async () => {
+  const handleExpiryDateChange = (e) => {
+    const formatted = formatExpiryDate(e.target.value)
+    setNewPaymentMethod(prev => ({ ...prev, expiryDate: formatted }))
+  }
+
+  const validateExpiryDate = (expiryDate) => {
+    if (!expiryDate || !expiryDate.includes('/')) return false
+    
+    const [month, year] = expiryDate.split('/')
+    if (!month || !year || month.length !== 2 || year.length !== 2) return false
+    
+    const monthNum = parseInt(month)
+    if (monthNum < 1 || monthNum > 12) return false
+    
+    const currentDate = new Date()
+    const currentYear = currentDate.getFullYear() % 100
+    const currentMonth = currentDate.getMonth() + 1
+    const yearNum = parseInt(year)
+    
+    // Check if the card is expired
+    if (yearNum < currentYear || (yearNum === currentYear && monthNum < currentMonth)) {
+      return false
+    }
+    
+    return true
+  }
+
+  const formatCardNumber = (value) => {
+    // Remove all non-digits
+    let cleaned = value.replace(/\D/g, '')
+    
+    // Limit to 16 digits
+    cleaned = cleaned.substring(0, 16)
+    
+    // Add spaces every 4 digits
+    return cleaned.replace(/(.{4})/g, '$1 ').trim()
+  }
+
+  const handleCardNumberChange = (e) => {
+    const formatted = formatCardNumber(e.target.value)
+    setNewPaymentMethod(prev => ({ ...prev, cardNumber: formatted.replace(/\s/g, '') }))
+  }
+
+  const handleCvvChange = (e) => {
+    // Only allow digits and limit to 4 characters (for Amex)
+    const value = e.target.value.replace(/\D/g, '').substring(0, 4)
+    setNewPaymentMethod(prev => ({ ...prev, cvv: value }))
+  }
+
+  const handleCardholderNameChange = (e) => {
+    // Only allow letters, spaces, and common name characters
+    const value = e.target.value.replace(/[^a-zA-Z\s.-]/g, '').substring(0, 50)
+    setNewPaymentMethod(prev => ({ ...prev, cardholderName: value }))
+  }
+
+  const calculateFees = async (optionId, amount) => {
     try {
-      setLoading(true)
-      const [methodsResponse, transactionsResponse, optionsResponse] = await Promise.all([
-        api.getPaymentMethods().catch(() => ({ data: [] })),
-        api.getTransactionHistory().catch(() => ({ data: [] })),
-        api.getAvailablePaymentOptions().catch(() => ({ data: [] }))
-      ])
-
-      // Mock available payment options (controlled by admin)
-      const mockOptions = [
-        { id: 1, type: 'phonepe', name: 'PhonePe', enabled: true, icon: '📱' },
-        { id: 2, type: 'razorpay', name: 'Razorpay', enabled: true, icon: '💳' },
-        { id: 3, type: 'cash', name: 'Cash on Delivery', enabled: true, icon: '💵' },
-        { id: 4, type: 'card', name: 'Credit/Debit Card', enabled: true, icon: '💳' },
-        { id: 5, type: 'upi', name: 'UPI Payment', enabled: true, icon: '📲' },
-        { id: 6, type: 'netbanking', name: 'Net Banking', enabled: true, icon: '🏦' }
-      ]
-
-      // Mock user saved payment methods
-      const mockMethods = [
-        {
-          id: 1,
-          type: 'card',
-          subtype: 'visa',
-          lastFour: '4242',
-          expiryMonth: '12',
-          expiryYear: '2025',
-          cardholderName: 'John Doe',
-          isDefault: true,
-          isExpired: false,
-          addedDate: '2024-01-15'
-        },
-        {
-          id: 2,
-          type: 'upi',
-          upiId: 'john@phonepe',
-          isDefault: false,
-          addedDate: '2024-02-10'
-        },
-        {
-          id: 3,
-          type: 'netbanking',
-          bankName: 'HDFC Bank',
-          accountNumber: '****1234',
-          accountHolder: 'John Doe',
-          isDefault: false,
-          addedDate: '2024-01-20'
-        }
-      ]
-
-      const mockTransactions = [
-        {
-          id: 1,
-          orderId: 'ORD-001',
-          amount: 2500,
-          status: 'completed',
-          method: 'PhonePe',
-          paymentId: 'PP123456789',
-          date: '2024-09-25',
-          type: 'purchase',
-          description: 'Order Payment'
-        },
-        {
-          id: 2,
-          orderId: 'ORD-002',
-          amount: 1800,
-          status: 'completed',
-          method: 'Razorpay (UPI)',
-          paymentId: 'RZP987654321',
-          date: '2024-09-20',
-          type: 'purchase',
-          description: 'Order Payment'
-        },
-        {
-          id: 3,
-          orderId: 'ORD-003',
-          amount: 3200,
-          status: 'pending',
-          method: 'Cash on Delivery',
-          paymentId: 'COD456789123',
-          date: '2024-09-22',
-          type: 'purchase',
-          description: 'Order Payment'
-        },
-        {
-          id: 4,
-          orderId: 'REF-001',
-          amount: -500,
-          status: 'completed',
-          method: 'Visa •••• 4242',
-          paymentId: 'REF123456',
-          date: '2024-09-18',
-          type: 'refund',
-          description: 'Order Refund'
-        }
-      ]
-
-      setPaymentMethods(methodsResponse.data || mockMethods)
-      setTransactions(transactionsResponse.data || mockTransactions)
-      setAvailablePaymentOptions(optionsResponse.data || mockOptions)
+      const response = await api.calculatePaymentFees(optionId, amount)
+      return response.data
     } catch (error) {
-      console.error('Error fetching payment data:', error)
-      toast.error('Failed to load payment information')
-    } finally {
-      setLoading(false)
+      console.error('Error calculating fees:', error)
+      return null
     }
   }
 
-  const handleAddPaymentMethod = async (e) => {
-    e.preventDefault()
-    try {
-      let methodData = {
-        id: Date.now(),
-        type: newPaymentMethod.type,
-        isDefault: newPaymentMethod.isDefault,
-        addedDate: new Date().toISOString().split('T')[0]
-      }
-
-      // Validate and structure data based on payment type
-      switch (newPaymentMethod.type) {
-        case 'card':
-          if (!newPaymentMethod.cardNumber || !newPaymentMethod.expiryDate || !newPaymentMethod.cvv || !newPaymentMethod.cardholderName) {
-            toast.error('Please fill in all card details')
-            return
-          }
-          methodData = {
-            ...methodData,
-            subtype: getCardType(newPaymentMethod.cardNumber),
-            lastFour: newPaymentMethod.cardNumber.slice(-4),
-            expiryMonth: newPaymentMethod.expiryDate.split('/')[0],
-            expiryYear: '20' + newPaymentMethod.expiryDate.split('/')[1],
-            cardholderName: newPaymentMethod.cardholderName,
-            isExpired: false
-          }
-          break
-        case 'upi':
-          if (!newPaymentMethod.upiId) {
-            toast.error('Please enter UPI ID')
-            return
-          }
-          methodData = {
-            ...methodData,
-            upiId: newPaymentMethod.upiId
-          }
-          break
-        case 'netbanking':
-          if (!newPaymentMethod.bankAccount || !newPaymentMethod.ifscCode || !newPaymentMethod.accountHolder) {
-            toast.error('Please fill in all bank details')
-            return
-          }
-          methodData = {
-            ...methodData,
-            bankName: getBankName(newPaymentMethod.ifscCode),
-            accountNumber: '****' + newPaymentMethod.bankAccount.slice(-4),
-            accountHolder: newPaymentMethod.accountHolder,
-            ifscCode: newPaymentMethod.ifscCode
-          }
-          break
-        default:
-          toast.error('Invalid payment method type')
-          return
-      }
-
-      setPaymentMethods(prev => [...prev, methodData])
-      setNewPaymentMethod({
-        type: 'card',
-        cardNumber: '',
-        expiryDate: '',
-        cvv: '',
-        cardholderName: '',
-        upiId: '',
-        phoneNumber: '',
-        bankAccount: '',
-        ifscCode: '',
-        accountHolder: '',
-        isDefault: false
-      })
-      setShowAddMethod(false)
-      toast.success('Payment method added successfully')
-    } catch (error) {
-      toast.error('Failed to add payment method')
-    }
-  }
-
-  const handleDeleteMethod = async (methodId) => {
-    if (window.confirm('Are you sure you want to remove this payment method?')) {
-      try {
-        setPaymentMethods(prev => prev.filter(method => method.id !== methodId))
-        toast.success('Payment method removed')
-      } catch (error) {
-        toast.error('Failed to remove payment method')
-      }
-    }
-  }
-
-  const handleSetDefault = async (methodId) => {
-    try {
-      setPaymentMethods(prev => prev.map(method => ({
-        ...method,
-        isDefault: method.id === methodId
-      })))
-      toast.success('Default payment method updated')
-    } catch (error) {
-      toast.error('Failed to update default payment method')
-    }
+  const formatFees = (option, amount = 1000) => {
+    if (!option.feesFixed && !option.feesPercentage) return 'Free'
+    
+    const fixed = option.feesFixed || 0
+    const percentage = option.feesPercentage || 0
+    const calculatedPercentage = (amount * percentage) / 100
+    const totalFees = fixed + calculatedPercentage
+    
+    if (totalFees === 0) return 'Free'
+    if (fixed > 0 && percentage > 0) return `₹${fixed} + ${percentage}%`
+    if (fixed > 0) return `₹${fixed}`
+    if (percentage > 0) return `${percentage}%`
+    return 'Free'
   }
 
   const getBankName = (ifscCode) => {
@@ -280,7 +163,244 @@ export default function Payments() {
       'YESB': 'Yes Bank'
     }
     const code = ifscCode.substring(0, 4)
-    return bankCodes[code] || 'Unknown Bank'
+    return bankCodes[code] || 'Other Bank'
+  }
+
+  useEffect(() => {
+    fetchPaymentData()
+  }, [])
+
+  const fetchPaymentData = async () => {
+    try {
+      setLoading(true)
+      const [methodsResponse, transactionsResponse, optionsResponse] = await Promise.all([
+        api.getPaymentMethods().catch((error) => {
+          console.warn('Failed to fetch payment methods:', error)
+          return { data: [] }
+        }),
+        api.getTransactionHistory().catch((error) => {
+          console.warn('Failed to fetch transaction history:', error)
+          return { data: [] }
+        }),
+        api.getAvailablePaymentOptions().catch((error) => {
+          console.warn('Failed to fetch payment options:', error)
+          return { data: [] }
+        })
+      ])
+
+      // Transform backend data to match frontend expectations
+      const transformedMethods = (methodsResponse.data || []).map(method => ({
+        id: method.id,
+        type: method.type,
+        subtype: method.card_type || method.type,
+        lastFour: method.last_four,
+        expiryMonth: method.expiry_month,
+        expiryYear: method.expiry_year,
+        cardholderName: method.cardholder_name,
+        upiId: method.upi_id,
+        bankName: method.bank_name,
+        accountNumber: method.account_number_masked,
+        accountHolder: method.account_holder_name,
+        walletProvider: method.wallet_provider,
+        isDefault: method.is_default,
+        isExpired: method.is_expired,
+        isVerified: method.is_verified,
+        addedDate: method.created_at ? new Date(method.created_at).toISOString().split('T')[0] : null,
+        displayName: method.display_name || method.name
+      }))
+
+      const transformedTransactions = (transactionsResponse.data || []).map(transaction => ({
+        id: transaction.id,
+        orderId: transaction.order_id,
+        amount: parseFloat(transaction.amount),
+        status: transaction.status,
+        method: transaction.payment_method || transaction.gateway,
+        paymentId: transaction.transaction_id || transaction.payment_id,
+        date: transaction.created_at ? new Date(transaction.created_at).toISOString().split('T')[0] : null,
+        type: transaction.type || 'purchase',
+        description: transaction.description || 'Payment'
+      }))
+
+      const transformedOptions = (optionsResponse.data || []).map(option => ({
+        id: option.id,
+        type: option.method_type,
+        gateway: option.gateway,
+        name: option.display_name,
+        enabled: option.is_enabled,
+        icon: option.icon,
+        description: option.description,
+        minAmount: option.min_amount,
+        maxAmount: option.max_amount,
+        feesFixed: option.fees_fixed,
+        feesPercentage: option.fees_percentage,
+        supportsRefund: option.supports_refund
+      }))
+
+      setPaymentMethods(transformedMethods)
+      setTransactions(transformedTransactions)
+      setAvailablePaymentOptions(transformedOptions)
+    } catch (error) {
+      console.error('Error fetching payment data:', error)
+      toast.error('Failed to load payment information')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleAddPaymentMethod = async (e) => {
+    e.preventDefault()
+    try {
+      let payloadData = {
+        type: newPaymentMethod.type,
+        is_default: newPaymentMethod.isDefault
+      }
+
+      // Validate and structure data based on payment type
+      switch (newPaymentMethod.type) {
+        case 'card':
+          if (!newPaymentMethod.cardNumber || !newPaymentMethod.expiryDate || !newPaymentMethod.cvv || !newPaymentMethod.cardholderName) {
+            toast.error('Please fill in all card details')
+            return
+          }
+          if (!validateExpiryDate(newPaymentMethod.expiryDate)) {
+            toast.error('Please enter a valid expiry date (MM/YY) that is not expired')
+            return
+          }
+          const [month, year] = newPaymentMethod.expiryDate.split('/')
+          let fullYear = year
+          // Convert 2-digit year to 4-digit year
+          if (year.length === 2) {
+            const currentYear = new Date().getFullYear()
+            const currentCentury = Math.floor(currentYear / 100) * 100
+            const twoDigitYear = parseInt(year)
+            const currentTwoDigit = currentYear % 100
+            
+            // If entered year is less than current year, assume next century
+            if (twoDigitYear < currentTwoDigit) {
+              fullYear = String(currentCentury + 100 + twoDigitYear)
+            } else {
+              fullYear = String(currentCentury + twoDigitYear)
+            }
+          }
+          
+          payloadData = {
+            ...payloadData,
+            card_number: newPaymentMethod.cardNumber,
+            expiry_month: month.padStart(2, '0'), // Ensure 2-digit month
+            expiry_year: fullYear,
+            cvv: newPaymentMethod.cvv,
+            cardholder_name: newPaymentMethod.cardholderName
+          }
+          break
+        case 'upi':
+          if (!newPaymentMethod.upiId) {
+            toast.error('Please enter UPI ID')
+            return
+          }
+          payloadData = {
+            ...payloadData,
+            upi_id: newPaymentMethod.upiId
+          }
+          break
+        case 'netbanking':
+          if (!newPaymentMethod.bankAccount || !newPaymentMethod.ifscCode || !newPaymentMethod.accountHolder) {
+            toast.error('Please fill in all bank details')
+            return
+          }
+          payloadData = {
+            ...payloadData,
+            account_number: newPaymentMethod.bankAccount,
+            ifsc_code: newPaymentMethod.ifscCode,
+            account_holder_name: newPaymentMethod.accountHolder
+          }
+          break
+        case 'wallet':
+          if (!newPaymentMethod.walletProvider || !newPaymentMethod.walletIdentifier) {
+            toast.error('Please fill in wallet details')
+            return
+          }
+          payloadData = {
+            ...payloadData,
+            wallet_provider: newPaymentMethod.walletProvider,
+            wallet_identifier: newPaymentMethod.walletIdentifier
+          }
+          break
+        default:
+          toast.error('Invalid payment method type')
+          return
+      }
+
+      const response = await api.addPaymentMethod(payloadData)
+      
+      if (response.success) {
+        // Refresh payment methods from backend
+        await fetchPaymentData()
+        
+        setNewPaymentMethod({
+          type: 'card',
+          cardNumber: '',
+          expiryDate: '',
+          cvv: '',
+          cardholderName: '',
+          upiId: '',
+          phoneNumber: '',
+          bankAccount: '',
+          ifscCode: '',
+          accountHolder: '',
+          walletProvider: '',
+          walletIdentifier: '',
+          isDefault: false
+        })
+        setShowAddMethod(false)
+        toast.success(response.message || 'Payment method added successfully')
+      } else {
+        toast.error(response.message || 'Failed to add payment method')
+      }
+    } catch (error) {
+      console.error('Error adding payment method:', error)
+      if (error.response?.data?.errors) {
+        const errorMessages = Object.values(error.response.data.errors).flat()
+        toast.error(errorMessages.join(', '))
+      } else {
+        toast.error(error.response?.data?.message || 'Failed to add payment method')
+      }
+    }
+  }
+
+  const handleDeleteMethod = async (methodId) => {
+    if (window.confirm('Are you sure you want to remove this payment method?')) {
+      try {
+        const response = await api.deletePaymentMethod(methodId)
+        
+        if (response.success) {
+          // Refresh payment methods from backend
+          await fetchPaymentData()
+          toast.success(response.message || 'Payment method removed successfully')
+        } else {
+          toast.error(response.message || 'Failed to remove payment method')
+        }
+      } catch (error) {
+        console.error('Error deleting payment method:', error)
+        toast.error(error.response?.data?.message || 'Failed to remove payment method')
+      }
+    }
+  }
+
+  const handleSetDefault = async (methodId) => {
+    try {
+      const response = await api.setDefaultPaymentMethod(methodId)
+      
+      if (response.success) {
+        // Refresh payment methods from backend
+        await fetchPaymentData()
+        toast.success(response.message || 'Default payment method updated successfully')
+      } else {
+        toast.error(response.message || 'Failed to update default payment method')
+      }
+    } catch (error) {
+      console.error('Error setting default payment method:', error)
+      toast.error(error.response?.data?.message || 'Failed to update default payment method')
+    }
   }
 
   const getCardType = (cardNumber) => {
@@ -462,20 +582,20 @@ export default function Payments() {
                           </div>
                         )}
                         
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-center space-x-4 mb-4 sm:mb-0">
                             <div className="text-2xl">
                               {getPaymentIcon(method)}
                             </div>
-                            <div>
+                            <div className="flex-1 min-w-0">
                               <div className="flex items-center space-x-2">
-                                <h3 className="text-lg font-medium text-gray-900">
+                                <h3 className="text-lg font-medium text-gray-900 truncate">
                                   {getPaymentMethodName(method)}
                                 </h3>
                                 {method.type === 'card' && (
                                   <button
                                     onClick={() => toggleCardVisibility(method.id)}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 flex-shrink-0"
                                   >
                                     {showCardNumbers[method.id] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                   </button>
@@ -483,14 +603,14 @@ export default function Payments() {
                               </div>
                               {method.type === 'card' && (
                                 <>
-                                  <p className="text-gray-500">{method.cardholderName}</p>
+                                  <p className="text-gray-500 truncate">{method.cardholderName}</p>
                                   <p className="text-sm text-gray-400">
                                     Expires {method.expiryMonth}/{method.expiryYear} • Added {new Date(method.addedDate).toLocaleDateString()}
                                   </p>
                                 </>
                               )}
                               {method.type === 'netbanking' && (
-                                <p className="text-sm text-gray-400">
+                                <p className="text-sm text-gray-400 truncate">
                                   {method.accountHolder} • Added {new Date(method.addedDate).toLocaleDateString()}
                                 </p>
                               )}
@@ -502,18 +622,19 @@ export default function Payments() {
                             </div>
                           </div>
                           
-                          <div className="flex items-center space-x-2">
+                          <div className="flex items-center justify-end space-x-3 flex-shrink-0">
                             {!method.isDefault && (
                               <button
                                 onClick={() => handleSetDefault(method.id)}
-                                className="text-sm text-indigo-600 hover:text-indigo-700 font-medium"
+                                className="px-3 py-1 text-sm text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-md font-medium transition-colors"
                               >
-                                Set as Default
+                                Set Default
                               </button>
                             )}
                             <button
                               onClick={() => handleDeleteMethod(method.id)}
-                              className="p-2 text-gray-400 hover:text-red-600 transition-colors"
+                              className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                              title="Delete payment method"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -548,12 +669,18 @@ export default function Payments() {
                           </div>
                           <div className="flex-1">
                             <h4 className="font-medium text-gray-900">{option.name}</h4>
-                            <div className="flex items-center mt-2">
-                              <CheckCircle className="h-4 w-4 text-green-500 mr-2" />
-                              <span className="text-sm text-green-600">Available</span>
+                            <p className="text-sm text-gray-600 mt-1">{option.description}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <div className="flex items-center">
+                                <CheckCircle className="h-4 w-4 text-green-500 mr-2" />
+                                <span className="text-sm text-green-600">Available</span>
+                              </div>
+                              <div className="text-sm text-gray-500">
+                                Fees: {formatFees(option)}
+                              </div>
                             </div>
                           </div>
-                          {option.type !== 'cash' && (
+                          {option.type !== 'cod' && option.gateway !== 'phonepe' && option.gateway !== 'razorpay' && (
                             <button
                               onClick={() => {
                                 setNewPaymentMethod(prev => ({ ...prev, type: option.type }))
@@ -566,19 +693,26 @@ export default function Payments() {
                           )}
                         </div>
                         
-                        {option.type === 'phonepe' && (
-                          <div className="mt-3 p-3 bg-purple-50 rounded-lg">
-                            <p className="text-xs text-purple-700">Pay securely using PhonePe app with UPI, cards, or wallet</p>
+                        {/* Amount limits */}
+                        {(option.minAmount || option.maxAmount) && (
+                          <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                            <p className="text-xs text-gray-600">
+                              {option.minAmount && option.maxAmount 
+                                ? `Amount: ₹${option.minAmount} - ₹${option.maxAmount}`
+                                : option.minAmount 
+                                ? `Minimum: ₹${option.minAmount}`
+                                : `Maximum: ₹${option.maxAmount}`}
+                            </p>
                           </div>
                         )}
-                        {option.type === 'razorpay' && (
+                        
+                        {/* Gateway info */}
+                        {(option.gateway === 'phonepe' || option.gateway === 'razorpay') && (
                           <div className="mt-3 p-3 bg-blue-50 rounded-lg">
-                            <p className="text-xs text-blue-700">Multiple payment options through Razorpay gateway</p>
-                          </div>
-                        )}
-                        {option.type === 'cash' && (
-                          <div className="mt-3 p-3 bg-green-50 rounded-lg">
-                            <p className="text-xs text-green-700">Pay cash when your order is delivered</p>
+                            <p className="text-xs text-blue-700">
+                              Processed through {option.gateway} gateway
+                              {option.supportsRefund && ' • Refunds supported'}
+                            </p>
                           </div>
                         )}
                       </div>
@@ -765,6 +899,7 @@ export default function Payments() {
                             <option value="card">Credit/Debit Card</option>
                             <option value="upi">UPI Payment</option>
                             <option value="netbanking">Net Banking</option>
+                            <option value="wallet">Digital Wallet</option>
                           </select>
                         </div>
 
@@ -777,10 +912,11 @@ export default function Payments() {
                               <input
                                 type="text"
                                 required
-                                value={newPaymentMethod.cardNumber}
-                                onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, cardNumber: e.target.value }))}
+                                value={formatCardNumber(newPaymentMethod.cardNumber || '')}
+                                onChange={handleCardNumberChange}
                                 placeholder="1234 5678 9012 3456"
                                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                maxLength="19"
                               />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
@@ -792,8 +928,9 @@ export default function Payments() {
                                   type="text"
                                   required
                                   value={newPaymentMethod.expiryDate}
-                                  onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, expiryDate: e.target.value }))}
+                                  onChange={handleExpiryDateChange}
                                   placeholder="MM/YY"
+                                  maxLength="5"
                                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                                 />
                               </div>
@@ -805,9 +942,10 @@ export default function Payments() {
                                   type="text"
                                   required
                                   value={newPaymentMethod.cvv}
-                                  onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, cvv: e.target.value }))}
+                                  onChange={handleCvvChange}
                                   placeholder="123"
                                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                  maxLength="4"
                                 />
                               </div>
                             </div>
@@ -819,9 +957,10 @@ export default function Payments() {
                                 type="text"
                                 required
                                 value={newPaymentMethod.cardholderName}
-                                onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, cardholderName: e.target.value }))}
+                                onChange={handleCardholderNameChange}
                                 placeholder="John Doe"
                                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                                maxLength="50"
                               />
                             </div>
                           </>
@@ -881,6 +1020,42 @@ export default function Payments() {
                                 value={newPaymentMethod.ifscCode}
                                 onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, ifscCode: e.target.value }))}
                                 placeholder="HDFC0001234"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                              />
+                            </div>
+                          </>
+                        )}
+
+                        {newPaymentMethod.type === 'wallet' && (
+                          <>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Wallet Provider
+                              </label>
+                              <select
+                                required
+                                value={newPaymentMethod.walletProvider}
+                                onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, walletProvider: e.target.value }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                              >
+                                <option value="">Select Wallet</option>
+                                <option value="paytm">Paytm</option>
+                                <option value="phonepe">PhonePe</option>
+                                <option value="gpay">Google Pay</option>
+                                <option value="amazon_pay">Amazon Pay</option>
+                                <option value="mobikwik">MobiKwik</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-1">
+                                Wallet ID / Phone Number
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={newPaymentMethod.walletIdentifier}
+                                onChange={(e) => setNewPaymentMethod(prev => ({ ...prev, walletIdentifier: e.target.value }))}
+                                placeholder="9876543210"
                                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                               />
                             </div>
