@@ -61,169 +61,6 @@ class ErrorBoundary extends React.Component {
 // Lazy load ProductCard for better performance
 const ProductCard = lazy(() => import('../components/ProductCard'));
 
-// Custom styles for the dual-thumb range slider
-const sliderStyles = `
-  /* Unified Dual Range Slider */
-  .unified-dual-range {
-    position: relative;
-    width: 100%;
-    height: 40px;
-    margin: 15px 0;
-    display: flex;
-    align-items: center;
-    padding: 0 12px;
-  }
-  
-  /* Main Track Background */
-  .unified-track {
-    position: absolute;
-    width: calc(100% - 24px);
-    height: 8px;
-    background: #e2e8f0;
-    border-radius: 4px;
-    left: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
-  }
-  
-  /* Active Range Fill */
-  .unified-fill {
-    position: absolute;
-    height: 8px;
-    background: linear-gradient(90deg, #ea580c, #f97316);
-    border-radius: 4px;
-    top: 50%;
-    transform: translateY(-50%);
-    transition: all 0.15s ease;
-    box-shadow: 0 1px 3px rgba(234, 88, 12, 0.2);
-  }
-  
-  /* Range Input Base */
-  .unified-input {
-    position: absolute;
-    width: calc(100% - 24px);
-    height: 40px;
-    left: 12px;
-    top: 0;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-    background: transparent;
-    outline: none;
-    pointer-events: all;
-    cursor: pointer;
-  }
-  
-  /* Remove default track styling */
-  .unified-input::-webkit-slider-track {
-    background: transparent;
-    border: none;
-    height: 8px;
-  }
-  
-  .unified-input::-moz-range-track {
-    background: transparent;
-    border: none;
-    height: 8px;
-  }
-  
-  /* Custom Thumbs - WebKit */
-  .unified-input::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 3px solid #ea580c;
-    cursor: grab;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(234, 88, 12, 0.1);
-    transition: all 0.15s ease;
-    position: relative;
-  }
-  
-  /* Custom Thumbs - Firefox */
-  .unified-input::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    background: #ffffff;
-    border: 3px solid #ea580c;
-    cursor: grab;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(234, 88, 12, 0.1);
-    -moz-appearance: none;
-    transition: all 0.15s ease;
-  }
-  
-  /* Hover Effects */
-  .unified-input:hover::-webkit-slider-thumb {
-    transform: scale(1.1);
-    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25), 0 0 0 2px rgba(234, 88, 12, 0.15);
-    border-color: #dc2626;
-  }
-  
-  .unified-input:hover::-moz-range-thumb {
-    transform: scale(1.1);
-    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25), 0 0 0 2px rgba(234, 88, 12, 0.15);
-    border-color: #dc2626;
-  }
-  
-  /* Active/Dragging State */
-  .unified-input:active::-webkit-slider-thumb {
-    cursor: grabbing;
-    transform: scale(1.15);
-    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
-    border-color: #b91c1c;
-  }
-  
-  .unified-input:active::-moz-range-thumb {
-    cursor: grabbing;
-    transform: scale(1.15);
-    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
-    border-color: #b91c1c;
-  }
-  
-  /* Layer Management */
-  .unified-input.min-input {
-    z-index: 2;
-  }
-  
-  .unified-input.max-input {
-    z-index: 3;
-  }
-  
-  .unified-input:active {
-    z-index: 10;
-  }
-  
-  /* Focus Styles */
-  .unified-input:focus {
-    outline: none;
-  }
-  
-  .unified-input:focus::-webkit-slider-thumb {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(234, 88, 12, 0.3);
-  }
-  
-  .unified-input:focus::-moz-range-thumb {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(234, 88, 12, 0.3);
-  }
-  
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  
-  .animate-fade-in {
-    animation: fade-in 0.6s ease-out;
-  }
-`;
 
 // Create a separate context for filter state to prevent product re-renders
 const FilterContext = React.createContext();
@@ -707,76 +544,301 @@ const ProductGrid = React.memo(({ products, loading }) => {
 
 
 // Unified Dual Range Slider - Looks like single input with two draggable handles
+// Fixed Unified Dual Range Slider
+// Fixed and Optimized Unified Dual Range Slider
 const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, onChange }) => {
-  const [minVal, setMinVal] = useState(minValue);
-  const [maxVal, setMaxVal] = useState(maxValue);
+    // Convert string values to numbers with proper defaults
+    const [minVal, setMinVal] = useState(minValue ? Number(minValue) : min);
+    const [maxVal, setMaxVal] = useState(maxValue ? Number(maxValue) : max);
+    const [activeSlider, setActiveSlider] = useState(null);
+    
+    // Refs for direct DOM manipulation
+    const minInputRef = useRef(null);
+    const maxInputRef = useRef(null);
 
-  // Update local state when props change
-  useEffect(() => {
-    setMinVal(minValue);
-    setMaxVal(maxValue);
-  }, [minValue, maxValue]);
+    // Update local state when props change
+    useEffect(() => {
+        setMinVal(minValue ? Number(minValue) : min);
+        setMaxVal(maxValue ? Number(maxValue) : max);
+    }, [minValue, maxValue, min, max]);
 
-  // Handle min value change with collision prevention
-  const handleMinChange = (e) => {
-    const value = Math.min(Number(e.target.value), maxVal - step);
-    setMinVal(value);
-    onChange(value, maxVal);
-  };
+    const handleMinChange = useCallback((e) => {
+        const value = Math.min(Number(e.target.value), maxVal - step);
+        const clampedValue = Math.max(value, min); // Ensure it doesn't go below min
+        setMinVal(clampedValue);
+        onChange(clampedValue, maxVal);
+    }, [maxVal, step, onChange, min]);
 
-  // Handle max value change with collision prevention
-  const handleMaxChange = (e) => {
-    const value = Math.max(Number(e.target.value), minVal + step);
-    setMaxVal(value);
-    onChange(minVal, value);
-  };
+    const handleMaxChange = useCallback((e) => {
+        const value = Math.max(Number(e.target.value), minVal + step);
+        const clampedValue = Math.min(value, max); // Ensure it doesn't exceed max
+        setMaxVal(clampedValue);
+        onChange(minVal, clampedValue);
+    }, [minVal, step, onChange, max]);
 
-  // Calculate percentage positions for the active range fill
-  const minPercent = ((minVal - min) / (max - min)) * 100;
-  const maxPercent = ((maxVal - min) / (max - min)) * 100;
+    // Handle mouse/touch events to manage z-index
+    const handleMinPointerDown = useCallback(() => {
+        setActiveSlider('min');
+        if (minInputRef.current && maxInputRef.current) {
+            minInputRef.current.style.zIndex = '20';
+            maxInputRef.current.style.zIndex = '10';
+        }
+    }, []);
 
-  return (
-    <div className="unified-dual-range">
-      {/* Main Track Background */}
-      <div className="unified-track"></div>
-      
-      {/* Active Range Fill - Shows selected range */}
-      <div 
-        className="unified-fill"
-        style={{
-          left: `calc(${minPercent}% + 12px)`,
-          width: `calc(${maxPercent - minPercent}% - 2px)`
+    const handleMaxPointerDown = useCallback(() => {
+        setActiveSlider('max');
+        if (maxInputRef.current && minInputRef.current) {
+            maxInputRef.current.style.zIndex = '20';
+            minInputRef.current.style.zIndex = '10';
+        }
+    }, []);
+
+    const handlePointerUp = useCallback(() => {
+        setTimeout(() => {
+            setActiveSlider(null);
+            // Reset z-index after interaction
+            if (minInputRef.current && maxInputRef.current) {
+                minInputRef.current.style.zIndex = '';
+                maxInputRef.current.style.zIndex = '';
+            }
+        }, 100);
+    }, []);
+
+    // Add global pointer up listener
+    useEffect(() => {
+        document.addEventListener('pointerup', handlePointerUp);
+        document.addEventListener('mouseup', handlePointerUp);
+        document.addEventListener('touchend', handlePointerUp);
+        
+        return () => {
+            document.removeEventListener('pointerup', handlePointerUp);
+            document.removeEventListener('mouseup', handlePointerUp);
+            document.removeEventListener('touchend', handlePointerUp);
+        };
+    }, [handlePointerUp]);
+
+    const minPercent = ((minVal - min) / (max - min)) * 100;
+    const maxPercent = ((maxVal - min) / (max - min)) * 100;
+
+    return (
+        <div className="unified-dual-range">
+            <div className="unified-track"></div>
+            <div
+                className="unified-fill"
+                style={{
+                    left: `${minPercent}%`,
+          width: `${Math.max(0, maxPercent - minPercent)}%`
+                }}
+            ></div>
+            <input
+                ref={minInputRef}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={minVal}
+                onChange={handleMinChange}
+                onPointerDown={handleMinPointerDown}
+                onMouseDown={handleMinPointerDown}
+                onTouchStart={handleMinPointerDown}
+                className="unified-input min-input"
+                aria-label="Minimum price"
+        style={{ 
+          zIndex: activeSlider === 'min' ? 20 : 3,
+          left: 0,
+          right: `${Math.max(0, 100 - maxPercent)}%`
         }}
-      ></div>
-      
-      {/* Min Range Input - Controls left handle */}
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={minVal}
-        onChange={handleMinChange}
-        className="unified-input min-input"
-        aria-label="Minimum price"
-        tabIndex={0}
-      />
-      
-      {/* Max Range Input - Controls right handle */}
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={maxVal}
-        onChange={handleMaxChange}
-        className="unified-input max-input"
-        aria-label="Maximum price"
-        tabIndex={0}
-      />
-    </div>
-  );
+            />
+            <input
+                ref={maxInputRef}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={maxVal}
+                onChange={handleMaxChange}
+                onPointerDown={handleMaxPointerDown}
+                onMouseDown={handleMaxPointerDown}
+                onTouchStart={handleMaxPointerDown}
+                className="unified-input max-input"
+                aria-label="Maximum price"
+        style={{ 
+          zIndex: activeSlider === 'max' ? 20 : 4,
+          left: `${Math.max(0, Math.min(100, minPercent))}%`,
+          right: 0
+        }}
+            />
+        </div>
+    );
 });
+
+// Updated CSS for better thumb interaction
+const sliderStyles = `
+  /* Unified Dual Range Slider - OPTIMIZED */
+  .unified-dual-range {
+    position: relative;
+    width: 100%;
+    height: 40px;
+    margin: 15px 0;
+    display: flex;
+    align-items: center;
+  }
+  
+  /* Main Track Background */
+  .unified-track {
+    position: absolute;
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+  
+  /* Active Range Fill */
+  .unified-fill {
+    position: absolute;
+    height: 8px;
+    background: linear-gradient(90deg, #ea580c, #f97316);
+    border-radius: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    transition: all 0.15s ease;
+    box-shadow: 0 1px 3px rgba(234, 88, 12, 0.2);
+  }
+  
+  /* Range Input Base - CRITICAL FIX */
+  .unified-input {
+    position: absolute;
+    width: 100%;
+    height: 40px;
+    top: 0;
+    left: 0;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background: transparent;
+    outline: none;
+    pointer-events: all;
+    cursor: pointer;
+    margin: 0;
+    padding: 0;
+  }
+  
+  /* Remove default track styling */
+  .unified-input::-webkit-slider-track {
+    background: transparent;
+    border: none;
+    height: 8px;
+  }
+  
+  .unified-input::-moz-range-track {
+    background: transparent;
+    border: none;
+    height: 8px;
+  }
+  
+  /* Custom Thumbs - WebKit */
+  .unified-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #ea580c;
+    cursor: grab;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(234, 88, 12, 0.1);
+    transition: all 0.15s ease;
+    position: relative;
+    z-index: inherit;
+  }
+  
+  /* Custom Thumbs - Firefox */
+  .unified-input::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #ea580c;
+    cursor: grab;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(234, 88, 12, 0.1);
+    -moz-appearance: none;
+    transition: all 0.15s ease;
+    position: relative;
+    z-index: inherit;
+  }
+  
+  /* Hover Effects */
+  .unified-input:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25), 0 0 0 2px rgba(234, 88, 12, 0.15);
+    border-color: #dc2626;
+  }
+  
+  .unified-input:hover::-moz-range-thumb {
+    transform: scale(1.1);
+    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25), 0 0 0 2px rgba(234, 88, 12, 0.15);
+    border-color: #dc2626;
+  }
+  
+  /* Active/Dragging State */
+  .unified-input:active::-webkit-slider-thumb {
+    cursor: grabbing;
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
+    border-color: #b91c1c;
+  }
+  
+  .unified-input:active::-moz-range-thumb {
+    cursor: grabbing;
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
+    border-color: #b91c1c;
+  }
+  
+  /* Z-index Management - Dynamic via React state */
+  .unified-input.min-input {
+    z-index: 3;
+  }
+  
+  .unified-input.max-input {
+    z-index: 4;
+  }
+
+  /* Ensure thumbs respond to hover for better UX */
+  .unified-input:hover {
+    cursor: grab;
+  }
+  
+  .unified-input:active {
+    cursor: grabbing;
+  }
+
+  /* Make sure both inputs are fully interactive */
+  .unified-input {
+    touch-action: none;
+  }
+  
+  /* Track should not block input events */
+  .unified-track,
+  .unified-fill {
+    pointer-events: none;
+  }
+  
+  /* Focus Styles */
+  .unified-input:focus {
+    outline: none;
+  }
+  
+  .unified-input:focus::-webkit-slider-thumb {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(234, 88, 12, 0.3);
+  }
+  
+  .unified-input:focus::-moz-range-thumb {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(234, 88, 12, 0.3);
+  }
+`;
 
 // Memoized Products Header Component - prevents re-render when only products change
 const ProductsHeader = React.memo(({ 
@@ -1125,20 +1187,19 @@ const FilterContent = React.memo(({
         <label className="block text-sm font-medium text-gray-700 mb-3">Price Range</label>
         <div className="flex flex-col space-y-4">
           {/* Single Line Dual Range Slider */}
-          <SingleLineRangeSlider
-            min={0}
-            max={100000}
-            step={500}
-            minValue={priceRange.min ? Number(priceRange.min) : 0}
-            maxValue={priceRange.max ? Number(priceRange.max) : 100000}
-            onChange={(min, max) => {
-              setPriceRange({
-                min: min === 0 ? '' : min.toString(),
-                max: max === 100000 ? '' : max.toString()
-              });
-            }}
-          />
-          
+         <SingleLineRangeSlider
+          min={0}
+          max={100000}
+          step={500}
+          minValue={priceRange.min ? Number(priceRange.min) : 0}
+          maxValue={priceRange.max ? Number(priceRange.max) : 100000}
+          onChange={(minVal, maxVal) => {
+            setPriceRange({
+              min: minVal === 0 ? '' : minVal.toString(),
+              max: maxVal === 100000 ? '' : maxVal.toString()
+            });
+          }}
+        />
           {/* Value Display - Shows Min and Max Values */}
           <div className="flex items-center justify-between text-sm text-gray-600 mb-3">
             <div className="flex items-center gap-2">
