@@ -663,12 +663,35 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
 
   const handleContainerPointerLeave = useCallback(() => setHoveredSlider(null), []);
 
+  // Ensure nearest thumb is raised before the actual pointerdown reaches inputs (works for touch too)
+  const handleContainerPointerDownCapture = useCallback((e) => {
+    if (!sliderContainerRef.current) return;
+    const rect = sliderContainerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const pct = Math.max(0, Math.min(100, (x / Math.max(1, rect.width)) * 100));
+    const distMin = Math.abs(pct - minPercent);
+    const distMax = Math.abs(pct - maxPercent);
+    const winner = distMin <= distMax ? 'min' : 'max';
+    setHoveredSlider(winner);
+    setActiveSlider(winner);
+    if (minInputRef.current && maxInputRef.current) {
+      if (winner === 'min') {
+        minInputRef.current.style.zIndex = '20';
+        maxInputRef.current.style.zIndex = '10';
+      } else {
+        maxInputRef.current.style.zIndex = '20';
+        minInputRef.current.style.zIndex = '10';
+      }
+    }
+  }, [minPercent, maxPercent]);
+
     return (
         <div
           className="unified-dual-range"
           ref={sliderContainerRef}
           onPointerMove={handleContainerPointerMove}
           onPointerLeave={handleContainerPointerLeave}
+          onPointerDownCapture={handleContainerPointerDownCapture}
         >
             <div className="unified-track"></div>
             <div
@@ -694,7 +717,7 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
         style={{ 
       zIndex: activeSlider === 'min' || (!activeSlider && hoveredSlider === 'min') ? 20 : 10,
           left: 0,
-          right: `${Math.max(0, 100 - maxPercent)}%`
+          right: 0
         }}
             />
             <input
@@ -712,7 +735,7 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
                 aria-label="Maximum price"
         style={{ 
       zIndex: activeSlider === 'max' || (!activeSlider && hoveredSlider === 'max') ? 20 : 10,
-          left: `${Math.max(0, Math.min(100, minPercent))}%`,
+          left: 0,
           right: 0
         }}
             />
