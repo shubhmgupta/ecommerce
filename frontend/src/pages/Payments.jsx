@@ -36,6 +36,7 @@ export default function Payments() {
   const [activeTab, setActiveTab] = useState('methods')
   const [paymentMethods, setPaymentMethods] = useState([])
   const [transactions, setTransactions] = useState([])
+  const [transactionsLoading, setTransactionsLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [showAddMethod, setShowAddMethod] = useState(false)
   const [selectedMethod, setSelectedMethod] = useState(null)
@@ -128,6 +129,21 @@ export default function Payments() {
     setNewPaymentMethod(prev => ({ ...prev, cardholderName: value }))
   }
 
+  const fetchTransactionHistory = async () => {
+    try {
+      setTransactionsLoading(true)
+      const response = await api.getTransactionHistory()
+      if (response && response.data) {
+        setTransactions(response.data)
+      }
+    } catch (error) {
+      console.error('Error fetching transaction history:', error)
+      toast.error('Failed to load transaction history')
+    } finally {
+      setTransactionsLoading(false)
+    }
+  }
+
   const calculateFees = async (optionId, amount) => {
     try {
       const response = await api.calculatePaymentFees(optionId, amount)
@@ -169,6 +185,12 @@ export default function Payments() {
   useEffect(() => {
     fetchPaymentData()
   }, [])
+
+  useEffect(() => {
+    if (activeTab === 'transactions' && transactions.length === 0 && !transactionsLoading) {
+      fetchTransactionHistory()
+    }
+  }, [activeTab])
 
   const fetchPaymentData = async () => {
     try {
@@ -525,28 +547,30 @@ export default function Payments() {
 
         {/* Tab Navigation */}
         <div className="bg-white rounded-xl shadow-sm p-1 mb-8">
-          <div className="flex space-x-1">
-            {[
-              { id: 'methods', label: 'Payment Methods', icon: CreditCard },
-              { id: 'options', label: 'Available Options', icon: Wallet },
-              { id: 'transactions', label: 'Transaction History', icon: Clock }
-            ].map((tab) => {
-              const IconComponent = tab.icon
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex-1 flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    activeTab === tab.id
-                      ? 'bg-indigo-50 text-indigo-700 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                  }`}
-                >
-                  <IconComponent className="h-4 w-4 mr-2" />
-                  {tab.label}
-                </button>
-              )
-            })}
+          <div className="overflow-x-auto scrollbar-hide">
+            <div className="flex space-x-1 min-w-max">
+              {[
+                { id: 'methods', label: 'Payment Methods', icon: CreditCard },
+                { id: 'options', label: 'Available Options', icon: Wallet },
+                { id: 'transactions', label: 'Transaction History', icon: Clock }
+              ].map((tab) => {
+                const IconComponent = tab.icon
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center justify-center px-4 py-3 rounded-lg text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                      activeTab === tab.id
+                        ? 'bg-indigo-50 text-indigo-700 shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                    }`}
+                  >
+                    <IconComponent className="h-4 w-4 mr-2" />
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
 
@@ -773,15 +797,31 @@ export default function Payments() {
                       <option value="failed">Failed</option>
                       <option value="refunded">Refunded</option>
                     </select>
+                    <button
+                      onClick={fetchTransactionHistory}
+                      disabled={transactionsLoading}
+                      className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${transactionsLoading ? 'animate-spin' : ''}`} />
+                      Refresh
+                    </button>
                   </div>
                 </div>
 
                 {/* Transaction History */}
-                {filteredTransactions.length === 0 ? (
+                {transactionsLoading ? (
+                  <div className="bg-white rounded-xl shadow-sm p-8 text-center">
+                    <div className="animate-spin h-12 w-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full mx-auto mb-4"></div>
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">Loading Transactions</h3>
+                    <p className="text-gray-500">Please wait while we fetch your payment history</p>
+                  </div>
+                ) : filteredTransactions.length === 0 ? (
                   <div className="bg-white rounded-xl shadow-sm p-8 text-center">
                     <Clock className="h-12 w-12 text-gray-400 mx-auto mb-4" />
                     <h3 className="text-lg font-medium text-gray-900 mb-2">No Transactions Found</h3>
-                    <p className="text-gray-500">No transactions match your search criteria</p>
+                    <p className="text-gray-500">
+                      {transactions.length === 0 ? 'You haven\'t made any payments yet' : 'No transactions match your search criteria'}
+                    </p>
                   </div>
                 ) : (
                   <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -805,7 +845,10 @@ export default function Payments() {
                                   </span>
                                 </div>
                                 <p className="text-sm text-gray-500">Order: {transaction.orderId} • {transaction.method}</p>
-                                <p className="text-xs text-gray-400">{new Date(transaction.date).toLocaleDateString()}</p>
+                                <p className="text-xs text-gray-400">{new Date(transaction.date).toLocaleDateString()} {new Date(transaction.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                                {transaction.gateway_payment_id && (
+                                  <p className="text-xs text-gray-400">Payment ID: {transaction.gateway_payment_id}</p>
+                                )}
                               </div>
                             </div>
                             <div className="text-right">

@@ -14,11 +14,74 @@ class PaymentController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $query = Payment::query();
-        if ($user) {
-            $query->where('user_id', $user->id);
+        if (!$user) {
+            return response()->json([]);
         }
-        return response()->json($query->orderBy('created_at','desc')->get());
+
+        $payments = Payment::with(['order'])
+            ->where('user_id', $user->id)
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($payment) {
+                $orderId = $payment->order ? $payment->order->order_number ?? $payment->order->order_id : 'N/A';
+                return [
+                    'id' => $payment->payment_id, // Use the correct primary key
+                    'orderId' => $orderId,
+                    'description' => $payment->order ? "Order #{$orderId}" : 'Direct Payment',
+                    'amount' => floatval($payment->amount),
+                    'status' => $this->mapPaymentStatus($payment->status),
+                    'method' => $this->formatPaymentMethod($payment->payment_gateway, $payment->method_detail),
+                    'type' => 'payment', // Default type
+                    'date' => $payment->created_at->toISOString(),
+                    'gateway_payment_id' => $payment->gateway_payment_id,
+                    'fees' => 0, // We don't have fees in current schema
+                ];
+            });
+
+        return response()->json($payments);
+    }
+
+    private function mapPaymentStatus($status)
+    {
+        $statusMap = [
+            'pending' => 'pending',
+            'success' => 'completed',
+            'failed' => 'failed',
+            'refunded' => 'refunded',
+            'cancelled' => 'failed',
+        ];
+        
+        return $statusMap[$status] ?? 'pending';
+    }
+
+    private function formatPaymentMethod($paymentGateway, $methodDetail = null)
+    {
+        if ($methodDetail) {
+            $detail = json_decode($methodDetail, true);
+            if (is_array($detail)) {
+                if (isset($detail['card_type'])) {
+                    return ucfirst($detail['card_type']) . ' Card';
+                }
+                if (isset($detail['upi_id'])) {
+                    return 'UPI Payment';
+                }
+                if (isset($detail['bank_name'])) {
+                    return 'Net Banking - ' . $detail['bank_name'];
+                }
+            }
+        }
+
+        // Map payment gateway to readable format
+        $gatewayMap = [
+            'razorpay' => 'Razorpay',
+            'phonepe' => 'PhonePe',
+            'cash' => 'Cash on Delivery',
+            'card' => 'Credit/Debit Card',
+            'upi' => 'UPI Payment',
+            'netbanking' => 'Net Banking',
+        ];
+
+        return $gatewayMap[strtolower($paymentGateway ?? '')] ?? ucfirst($paymentGateway ?? 'Unknown');
     }
 
     // User: view a single payment (only owner or admin)
