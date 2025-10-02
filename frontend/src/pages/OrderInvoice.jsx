@@ -3,6 +3,8 @@ import { useParams, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import * as api from '../api'
+import html2canvas from 'html2canvas'
+import jsPDF from 'jspdf'
 import {
   Mail,
   Building,
@@ -611,7 +613,7 @@ const InvoiceFooter = ({ order }) => (
   </div>
 )
 
-function OrderInvoiceInner({ initialOrder = null }) {
+function OrderInvoiceInner({ initialOrder = null, onRenderComplete = null }) {
   const { id } = useParams()
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -671,6 +673,13 @@ function OrderInvoiceInner({ initialOrder = null }) {
     loadOrder()
   }, [id, initialOrder])
 
+  // Call onRenderComplete when order is loaded and component is ready
+  useEffect(() => {
+    if (order && !loading && onRenderComplete) {
+      onRenderComplete()
+    }
+  }, [order, loading, onRenderComplete])
+
   // react-to-print ref and handler
   const printRef = useRef()
   const autoPrint = (typeof window !== 'undefined') && new URLSearchParams(window.location.search).get('print') === '1'
@@ -689,6 +698,70 @@ function OrderInvoiceInner({ initialOrder = null }) {
     }
   })
 
+  // Auto-download PDF functionality
+  const downloadAsPDF = async () => {
+    if (!printRef.current || !order) return
+    
+    try {
+      toast.loading('Generating PDF...', { id: 'pdf-download' })
+      
+      // Temporarily hide any buttons or non-printable elements
+      const nonPrintElements = printRef.current.querySelectorAll('.no-print, button:not(.print-only)')
+      nonPrintElements.forEach(el => el.style.display = 'none')
+      
+      // Generate canvas from the invoice content
+      const canvas = await html2canvas(printRef.current, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        width: printRef.current.scrollWidth,
+        height: printRef.current.scrollHeight,
+        onclone: (clonedDoc) => {
+          // Ensure all fonts are loaded in the cloned document
+          const clonedElement = clonedDoc.querySelector('#invoice-root')
+          if (clonedElement) {
+            clonedElement.style.fontFamily = 'system-ui, -apple-system, sans-serif'
+          }
+        }
+      })
+      
+      // Show hidden elements again
+      nonPrintElements.forEach(el => el.style.display = '')
+      
+      // Create PDF
+      const imgData = canvas.toDataURL('image/png')
+      const pdf = new jsPDF('p', 'mm', 'a4')
+      
+      const imgWidth = 210 // A4 width in mm
+      const pageHeight = 295 // A4 height in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width
+      let heightLeft = imgHeight
+      let position = 0
+      
+      // Add first page
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
+      heightLeft -= pageHeight
+      
+      // Add additional pages if needed
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight
+        pdf.addPage()
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
+        heightLeft -= pageHeight
+      }
+      
+      // Download the PDF
+      const fileName = `invoice-${order.order_number || order.id || 'order'}.pdf`
+      pdf.save(fileName)
+      
+      toast.success('PDF downloaded successfully!', { id: 'pdf-download' })
+    } catch (error) {
+      console.error('PDF generation error:', error)
+      toast.error('Failed to generate PDF', { id: 'pdf-download' })
+    }
+  }
+
   useEffect(() => {
     if (order && autoPrint) {
       // give some time for fonts/images to settle
@@ -699,6 +772,21 @@ function OrderInvoiceInner({ initialOrder = null }) {
     }
   }, [order, handlePrint])
 
+  // Auto-download PDF when page loads on desktop (not mobile and not initialOrder)
+  useEffect(() => {
+    if (order && !initialOrder && !autoPrint) {
+      // Check if it's desktop (not mobile)
+      const isDesktop = window.innerWidth >= 768
+      if (isDesktop) {
+        // Give time for fonts/images to load and render
+        const timer = setTimeout(() => {
+          downloadAsPDF()
+        }, 1500)
+        return () => clearTimeout(timer)
+      }
+    }
+  }, [order, initialOrder])
+
   if (loading) return <LoadingState />
   if (error || !order) return <ErrorState error={error} onRetry={loadOrder} />
 
@@ -708,7 +796,7 @@ function OrderInvoiceInner({ initialOrder = null }) {
       {/* Invoice Content */}
       <div className={`max-w-3xl mx-auto ${compact ? 'p-1' : 'p-4'} print:p-0 print:max-w-none`}>
         <div className={`bg-white print:bg-white print:shadow-none print:border-0 shadow-sm sm:rounded-lg ${compact ? 'p-1' : 'p-4'} print:p-0`}>
-          <InvoiceHeader order={order} onPrint={handlePrint} forceDesktop={forceDesktop} compact={compact} />
+          <InvoiceHeader order={order} forceDesktop={forceDesktop} compact={compact} />
           
           <AddressSection order={{...order, forceDesktop, compact}} />
           

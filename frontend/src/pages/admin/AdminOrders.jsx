@@ -24,6 +24,167 @@ import {
 } from 'lucide-react'
 import * as api from '../../api'
 import toast from 'react-hot-toast'
+import jsPDF from 'jspdf'
+import autoTable from 'jspdf-autotable'
+
+
+
+// Invoice download function for admin
+const downloadInvoice = async (order) => {
+  try {
+    toast.loading('Generating invoice...', { id: 'admin-invoice-download' })
+    
+    const pdf = new jsPDF('p', 'mm', 'a4')
+    
+    // Company Header
+    pdf.setFontSize(20)
+    pdf.setFont('helvetica', 'bold')
+    pdf.text('ECOMMERCE STORE', 20, 25)
+    
+    pdf.setFontSize(10)
+    pdf.setFont('helvetica', 'normal')
+    pdf.text('123 Business Street, City, State 12345', 20, 32)
+    pdf.text('Phone: +1 (555) 123-4567 | Email: support@ecommerce.com', 20, 37)
+    
+    // Invoice Title
+    pdf.setFontSize(16)
+    pdf.setFont('helvetica', 'bold')
+    pdf.text('INVOICE', 150, 25)
+    
+    // Invoice Details
+    pdf.setFontSize(10)
+    pdf.setFont('helvetica', 'normal')
+    const invoiceNumber = `INV-${order.id || order.order_id || Math.random().toString(36).substr(2, 9)}`
+    pdf.text(`Invoice #: ${invoiceNumber}`, 150, 32)
+    
+    const orderDate = order.placed_at || order.created_at || new Date().toISOString()
+    const formatDate = (d) => {
+      if (!d) return '—'
+      try {
+        const dt = new Date(d)
+        return dt.toLocaleDateString('en-US', { 
+          year: 'numeric', 
+          month: 'short', 
+          day: 'numeric' 
+        })
+      } catch {
+        return '—'
+      }
+    }
+    pdf.text(`Date: ${formatDate(orderDate)}`, 150, 37)
+    pdf.text(`Order #: ${order.id || order.order_id || 'N/A'}`, 150, 42)
+    
+    // Customer Details
+    pdf.setFontSize(12)
+    pdf.setFont('helvetica', 'bold')
+    pdf.text('Bill To:', 20, 55)
+    
+    pdf.setFontSize(10)
+    pdf.setFont('helvetica', 'normal')
+    const customerName = order.user?.name || order.customer_name || 'Customer'
+    pdf.text(customerName, 20, 62)
+    
+    if (order.billing_address || order.address) {
+      const address = order.billing_address || order.address
+      pdf.text(address.address_line_1 || address.street || '', 20, 67)
+      if (address.address_line_2) {
+        pdf.text(address.address_line_2, 20, 72)
+      }
+      const cityStateZip = `${address.city || ''}, ${address.state || ''} ${address.postal_code || address.zip_code || ''}`
+      pdf.text(cityStateZip, 20, address.address_line_2 ? 77 : 72)
+    }
+    
+    // Items Table
+    const tableStart = 90
+    const items = order.items || order.order_items || []
+    
+    if (items.length > 0) {
+      const tableData = items.map(item => {
+        const qty = Number(item.qty || item.quantity || 1)
+        const unitPrice = Number(item.unit_price || item.price || 0)
+        const total = qty * unitPrice
+        
+        return [
+          item.product_name || item.name || 'Product',
+          qty.toString(),
+          `₹${unitPrice.toFixed(2)}`,
+          `₹${total.toFixed(2)}`
+        ]
+      })
+      
+      autoTable(pdf, {
+        startY: tableStart,
+        head: [['Product', 'Qty', 'Unit Price', 'Total']],
+        body: tableData,
+        theme: 'striped',
+        headStyles: {
+          fillColor: [99, 102, 241],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold'
+        },
+        styles: {
+          fontSize: 9,
+          cellPadding: 4
+        },
+        columnStyles: {
+          1: { halign: 'center' },
+          2: { halign: 'right' },
+          3: { halign: 'right' }
+        }
+      })
+    }
+    
+    // Calculate totals
+    const subtotal = items.reduce((sum, item) => {
+      const qty = Number(item.qty || item.quantity || 1)
+      const unitPrice = Number(item.unit_price || item.price || 0)
+      return sum + (qty * unitPrice)
+    }, 0)
+    
+    const tax = Number(order.tax_amount || 0)
+    const shipping = Number(order.shipping_cost || 0)
+    const total = Number(order.total_amount || order.total || subtotal + tax + shipping)
+    
+    // Totals section
+    const finalY = pdf.lastAutoTable?.finalY || tableStart + 40
+    const totalsY = finalY + 10
+    
+    pdf.setFontSize(10)
+    pdf.setFont('helvetica', 'normal')
+    pdf.text('Subtotal:', 140, totalsY)
+    pdf.text(`₹${subtotal.toFixed(2)}`, 180, totalsY, { align: 'right' })
+    
+    if (tax > 0) {
+      pdf.text('Tax:', 140, totalsY + 5)
+      pdf.text(`₹${tax.toFixed(2)}`, 180, totalsY + 5, { align: 'right' })
+    }
+    
+    if (shipping > 0) {
+      pdf.text('Shipping:', 140, totalsY + 10)
+      pdf.text(`₹${shipping.toFixed(2)}`, 180, totalsY + 10, { align: 'right' })
+    }
+    
+    // Total line
+    pdf.setFont('helvetica', 'bold')
+    pdf.text('Total:', 140, totalsY + 15)
+    pdf.text(`₹${total.toFixed(2)}`, 180, totalsY + 15, { align: 'right' })
+    
+    // Footer
+    pdf.setFontSize(8)
+    pdf.setFont('helvetica', 'normal')
+    pdf.text('Thank you for your business!', 20, 270)
+    pdf.text('This is a computer generated invoice.', 20, 275)
+    
+    // Save the PDF
+    pdf.save(`invoice-${order.id || order.order_id || 'order'}.pdf`)
+    
+    toast.success('Invoice downloaded successfully!', { id: 'admin-invoice-download' })
+    
+  } catch (error) {
+    console.error('Invoice download error:', error)
+    toast.error('Failed to download invoice', { id: 'admin-invoice-download' })
+  }
+}
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([])
@@ -762,9 +923,15 @@ export default function AdminOrders() {
                 >
                   Close
                 </button>
-                <button className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700">
-                  Print Invoice
-                </button>
+                {(selectedOrderDetails.order_status === 'delivered' || selectedOrderDetails.order_status === 'completed') && (
+                  <button 
+                    onClick={() => downloadInvoice(selectedOrderDetails)}
+                    className="px-4 py-2 bg-indigo-600 text-white rounded-md text-sm font-medium hover:bg-indigo-700 flex items-center gap-2"
+                  >
+                    <Download className="h-4 w-4" />
+                    Download Invoice
+                  </button>
+                )}
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import Breadcrumb from '../components/Breadcrumb'
 import * as api from '../api'
 import { useAuth } from '../context/AuthContext'
@@ -23,12 +23,7 @@ import {
   MapPin,
   CreditCard
 } from 'lucide-react'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import toast from 'react-hot-toast'
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
-import OrderInvoice from './OrderInvoice'
 
 const formatDate = (d) => {
   if (!d) return '—'
@@ -286,7 +281,10 @@ const OrderCard = ({ order }) => {
             View Details
           </Link>
           {(status === 'delivered' || status === 'completed') && (
-            <button className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all text-xs font-medium">
+            <button 
+              onClick={() => downloadInvoice(order)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all text-xs font-medium"
+            >
               <Download size={12} />
               Invoice
             </button>
@@ -352,7 +350,10 @@ const OrderCard = ({ order }) => {
                 View Details
               </Link>
               {(status === 'delivered' || status === 'completed') && (
-                <button className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all text-sm font-medium">
+                <button 
+                  onClick={() => downloadInvoice(order)}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-all text-sm font-medium"
+                >
                   <Download size={14} />
                   Invoice
                 </button>
@@ -475,6 +476,141 @@ const SkeletonOrderCard = () => {
       </div>
     </div>
   )
+}
+
+// Invoice download function - renders OrderInvoice component in memory and downloads PDF
+const downloadInvoice = async (order) => {
+  try {
+    toast.loading('Generating invoice...', { id: 'invoice-download' })
+    
+    const orderId = order.id || order.order_id
+    if (!orderId) {
+      toast.error('Order ID not found', { id: 'invoice-download' })
+      return
+    }
+    
+    // Fetch full order details with items and addresses
+    let fullOrder
+    try {
+      const response = await api.getOrder(orderId)
+      fullOrder = response
+    } catch (error) {
+      console.error('Failed to fetch order details:', error)
+      toast.error('Failed to fetch order details', { id: 'invoice-download' })
+      return
+    }
+    
+    // Dynamically import OrderInvoice and related dependencies
+    const [
+      { default: OrderInvoiceComponent },
+      { createRoot },
+      { default: html2canvas },
+      { default: jsPDF }
+    ] = await Promise.all([
+      import('./OrderInvoice'),
+      import('react-dom/client'),
+      import('html2canvas'),
+      import('jspdf')
+    ])
+    
+    // Create a temporary container
+    const tempDiv = document.createElement('div')
+    tempDiv.style.position = 'absolute'
+    tempDiv.style.left = '-9999px'
+    tempDiv.style.width = '794px' // A4 width in pixels at 96 DPI
+    tempDiv.style.height = 'auto'
+    tempDiv.style.overflow = 'hidden'
+    document.body.appendChild(tempDiv)
+    
+    // Create React root and render OrderInvoice
+    const root = createRoot(tempDiv)
+    
+    return new Promise((resolve, reject) => {
+      const handleRenderComplete = async () => {
+        try {
+          // Wait a bit for rendering to complete
+          await new Promise(resolve => setTimeout(resolve, 2000))
+          
+          // Hide any buttons or non-printable elements
+          const nonPrintElements = tempDiv.querySelectorAll('.no-print, button:not(.print-only)')
+          nonPrintElements.forEach(el => el.style.display = 'none')
+          
+          // Generate canvas from the invoice content
+          const canvas = await html2canvas(tempDiv, {
+            scale: 2,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: '#ffffff',
+            width: 794,
+            height: tempDiv.scrollHeight,
+            onclone: (clonedDoc) => {
+              const clonedElement = clonedDoc.querySelector('div')
+              if (clonedElement) {
+                clonedElement.style.fontFamily = 'system-ui, -apple-system, sans-serif'
+              }
+            }
+          })
+          
+          // Create PDF
+          const imgData = canvas.toDataURL('image/png')
+          const pdf = new jsPDF('p', 'mm', 'a4')
+          
+          const imgWidth = 210 // A4 width in mm
+          const pageHeight = 295 // A4 height in mm
+          const imgHeight = (canvas.height * imgWidth) / canvas.width
+          let heightLeft = imgHeight
+          let position = 0
+          
+          // Add first page
+          pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
+          heightLeft -= pageHeight
+          
+          // Add additional pages if needed
+          while (heightLeft >= 0) {
+            position = heightLeft - imgHeight
+            pdf.addPage()
+            pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight)
+            heightLeft -= pageHeight
+          }
+          
+          // Download the PDF
+          const fileName = `invoice-${fullOrder.order_number || fullOrder.id || 'order'}.pdf`
+          pdf.save(fileName)
+          
+          // Cleanup
+          root.unmount()
+          document.body.removeChild(tempDiv)
+          
+          toast.success('Invoice downloaded successfully!', { id: 'invoice-download' })
+          resolve()
+          
+        } catch (error) {
+          console.error('PDF generation error:', error)
+          
+          // Cleanup on error
+          try {
+            root.unmount()
+            document.body.removeChild(tempDiv)
+          } catch (e) {}
+          
+          toast.error('Failed to generate invoice', { id: 'invoice-download' })
+          reject(error)
+        }
+      }
+      
+      // Render the OrderInvoice component with the full order data
+      root.render(
+        React.createElement(OrderInvoiceComponent, {
+          initialOrder: fullOrder,
+          onRenderComplete: handleRenderComplete
+        })
+      )
+    })
+    
+  } catch (error) {
+    console.error('Invoice download error:', error)
+    toast.error('Failed to download invoice', { id: 'invoice-download' })
+  }
 }
 
 export default function Orders() {
