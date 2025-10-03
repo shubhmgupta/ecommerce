@@ -2,6 +2,31 @@
 .app-main { padding: 1rem 0 }
 .form-card { max-width: 480px; margin: 1rem auto }
 
+/* Line clamp utilities for text truncation */
+.line-clamp-1 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.line-clamp-2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.line-clamp-3 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
 /* Ensure native date/time pickers remain visible and interactive.
 	 Some resets or the Tailwind forms plugin can suppress the native
 	 calendar/time icon (appearance: none). These rules force the native

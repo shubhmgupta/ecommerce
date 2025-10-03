@@ -18,8 +18,8 @@ export default function Navbar() {
         { to: '/admin/products', label: 'Products' },
         { to: '/admin/categories', label: 'Categories' },
         { to: '/admin/orders', label: 'Orders' },
-        { to: '/admin/payment-options', label: 'Payment Options' },
-        { to: '/admin/webhooks', label: 'Webhooks' },
+        { to: '/admin/payment-options', label: 'Payments' },
+        { to: '/admin/coupons', label: 'Coupons' },
       ]
     }
 

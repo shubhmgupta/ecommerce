@@ -1,4 +1,5 @@
 import './App.css'
+import React, { Suspense } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from './context/AuthContext'
 import Home from './pages/Home'
@@ -18,7 +19,6 @@ import AccountAddresses from './pages/AccountAddresses'
 import Payments from './pages/Payments'
 
 import AccountInsights from './pages/AccountInsights'
-import AdminProducts from './pages/AdminProducts'
 import AdminLogin from './pages/admin/AdminLogin'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminDashboard from './pages/admin/AdminDashboard'
@@ -26,8 +26,11 @@ import AdminProfile from './pages/admin/AdminProfile'
 import AdminOrders from './pages/admin/AdminOrders'
 import AdminPaymentOptions from './pages/admin/AdminPaymentOptions'
 import AdminManageProductsCategories from './pages/admin/AdminManageProductsCategories'
-import CategoriesPage from './pages/admin/CategoriesPage'
 import CouponsPage from './pages/admin/CouponsPage'
+
+// Lazy load admin components for better performance
+const AdminProducts = React.lazy(() => import('./pages/admin/AdminProducts'))
+const AdminCategories = React.lazy(() => import('./pages/admin/AdminCategories'))
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import { AuthProvider } from './context/AuthContext'
@@ -38,7 +41,12 @@ function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <BrowserRouter>
+        <BrowserRouter
+          future={{
+            v7_startTransition: true,
+            v7_relativeSplatPath: true
+          }}
+        >
           <InnerApp />
         </BrowserRouter>
       </CartProvider>
@@ -81,8 +89,16 @@ function InnerApp(){
               <Route path="profile" element={<AdminProfile />} />
               <Route path="orders" element={<AdminOrders />} />
               <Route path="payment-options" element={<AdminPaymentOptions />} />
-              <Route path="products" element={<AdminManageProductsCategories />} />
-              <Route path="categories" element={<CategoriesPage />} />
+              <Route path="products" element={
+                <Suspense fallback={<div className="p-6 flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><span className="ml-2">Loading products...</span></div>}>
+                  <AdminProducts />
+                </Suspense>
+              } />
+              <Route path="categories" element={
+                <Suspense fallback={<div className="p-6 flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><span className="ml-2">Loading categories...</span></div>}>
+                  <AdminCategories />
+                </Suspense>
+              } />
               <Route path="coupons" element={<CouponsPage />} />
             </Route>
           </Routes>
