@@ -99,8 +99,16 @@ class CheckoutController extends Controller
 
             // Determine order and payment status based on payment method
             $isCoD = in_array($data['payment_method'], ['cod', 'cash_on_delivery']);
-            $orderStatus = $isCoD ? 'confirmed' : 'payment_pending'; // Gateway payments need payment first
-            $paymentStatus = $isCoD ? 'pending' : 'initiated'; // CoD payment is pending until delivery
+            
+            if ($isCoD) {
+                // For COD, create order immediately as it's confirmed
+                $orderStatus = 'confirmed';
+                $paymentStatus = 'pending'; // CoD payment is pending until delivery
+            } else {
+                // For gateway payments, create order in pending state until payment success
+                $orderStatus = 'payment_pending';
+                $paymentStatus = 'initiated';
+            }
 
             $order = Order::create([
                 'user_id'=>$user->id,
@@ -117,6 +125,7 @@ class CheckoutController extends Controller
                 'order_status'=>$orderStatus,
                 'shipping_address_id'=>$data['shipping_address_id'],
                 'billing_address_id'=>$data['billing_address_id'] ?? $data['shipping_address_id'],
+                'placed_at' => $isCoD ? now() : null, // Only set placed_at for COD orders
             ]);
 
             // create order items and persist per-item tax details
@@ -142,28 +151,31 @@ class CheckoutController extends Controller
                     'tax_amount'=>$itemTax,
                     'item_attributes'=>$item->attributes_json,
                 ]);
-                // inventory decrement
-                if ($item->variant_id) {
-                    $variant = \App\Models\ProductVariant::find($item->variant_id);
-                    if ($variant) {
-                        $variant->decrement('stock', $item->qty);
+                
+                // Only decrement inventory for confirmed orders (COD) or when payment is successful
+                if ($isCoD) {
+                    if ($item->variant_id) {
+                        $variant = \App\Models\ProductVariant::find($item->variant_id);
+                        if ($variant) {
+                            $variant->decrement('stock', $item->qty);
+                            \App\Models\InventoryTransaction::create([
+                                'product_id'=>$item->product_id,
+                                'variant_id'=>$item->variant_id,
+                                'change_qty'=> -1 * $item->qty,
+                                'reason'=>'order',
+                                'related_id'=>$order->order_id,
+                            ]);
+                        }
+                    } else {
+                        // decrement base product inventory via inventory_transactions with null variant
                         \App\Models\InventoryTransaction::create([
                             'product_id'=>$item->product_id,
-                            'variant_id'=>$item->variant_id,
+                            'variant_id'=>null,
                             'change_qty'=> -1 * $item->qty,
                             'reason'=>'order',
                             'related_id'=>$order->order_id,
                         ]);
                     }
-                } else {
-                    // decrement base product inventory via inventory_transactions with null variant
-                    \App\Models\InventoryTransaction::create([
-                        'product_id'=>$item->product_id,
-                        'variant_id'=>null,
-                        'change_qty'=> -1 * $item->qty,
-                        'reason'=>'order',
-                        'related_id'=>$order->order_id,
-                    ]);
                 }
             }
 
@@ -206,6 +218,14 @@ class CheckoutController extends Controller
             if (!$isCoD) {
                 $paymentOption = PaymentOption::where('gateway', $data['payment_method'])->orWhere('method_type', $data['payment_method'])->first();
                 
+                // Debug logging
+                \Log::info('Payment option lookup', [
+                    'payment_method' => $data['payment_method'],
+                    'found_option' => $paymentOption ? 'yes' : 'no',
+                    'is_enabled' => $paymentOption ? $paymentOption->is_enabled : 'N/A',
+                    'gateway' => $paymentOption ? $paymentOption->gateway : 'N/A'
+                ]);
+                
                 if ($paymentOption && $paymentOption->is_enabled) {
                     $gatewayConfig = json_decode($paymentOption->gateway_config, true);
                     
@@ -214,8 +234,17 @@ class CheckoutController extends Controller
                             $service = new PhonePeService($gatewayConfig);
                             $gatewayResponse = $service->createPayment($order);
                         } elseif ($paymentOption->gateway === 'razorpay') {
+                            \Log::info('Creating Razorpay order', [
+                                'order_id' => $order->order_id,
+                                'amount' => $order->grand_total,
+                                'config_available' => !empty($gatewayConfig)
+                            ]);
                             $service = new RazorpayService($gatewayConfig);
                             $gatewayResponse = $service->createOrder($order);
+                            \Log::info('Razorpay order creation response', [
+                                'success' => $gatewayResponse['success'] ?? false,
+                                'response' => $gatewayResponse
+                            ]);
                         }
 
                         if ($gatewayResponse && $gatewayResponse['success']) {
@@ -225,9 +254,27 @@ class CheckoutController extends Controller
                                 'gateway_payment_id' => $gatewayResponse['razorpay_order_id'] ?? $gatewayResponse['transaction_id'] ?? null,
                                 'gateway_response' => json_encode($gatewayResponse)
                             ]);
+                            
+                            \Log::info('Payment gateway order created successfully', [
+                                'gateway' => $paymentOption->gateway,
+                                'order_id' => $order->order_id,
+                                'gateway_order_id' => $gatewayResponse['razorpay_order_id'] ?? $gatewayResponse['transaction_id'] ?? null
+                            ]);
+                        } else {
+                            // Log the specific gateway error
+                            \Log::error('Payment gateway failed', [
+                                'gateway' => $paymentOption->gateway,
+                                'error' => $gatewayResponse['error'] ?? 'Unknown error',
+                                'response' => $gatewayResponse,
+                                'config_keys' => array_keys($gatewayConfig ?? [])
+                            ]);
                         }
                     } catch (\Exception $e) {
-                        \Log::error('Payment gateway error: ' . $e->getMessage());
+                        \Log::error('Payment gateway exception', [
+                            'gateway' => $paymentOption->gateway ?? 'unknown',
+                            'error' => $e->getMessage(),
+                            'trace' => $e->getTraceAsString()
+                        ]);
                         // Continue with order creation even if gateway fails
                     }
                 }
@@ -259,17 +306,28 @@ class CheckoutController extends Controller
                         'prefill' => [
                             'name' => $user->name,
                             'email' => $user->email,
-                        ]
+                        ],
+                        'mock' => isset($gatewayResponse['gateway_response']['mock']) && $gatewayResponse['gateway_response']['mock'] === true
                     ];
                 }
             } elseif (!$isCoD) {
                 // Payment gateway failed
-                $response['error'] = 'Payment gateway unavailable. Please try again.';
+                $errorMsg = 'Payment gateway unavailable. Please try again.';
+                if ($gatewayResponse && isset($gatewayResponse['error'])) {
+                    $errorMsg = $gatewayResponse['error'];
+                }
+                $response['error'] = $errorMsg;
+                $response['debug'] = [
+                    'payment_option_found' => $paymentOption ? true : false,
+                    'payment_option_enabled' => $paymentOption ? $paymentOption->is_enabled : false,
+                    'gateway_response' => $gatewayResponse
+                ];
                 return response()->json($response, 422);
             }
 
-            // Clear cart only for COD orders or successful gateway initialization
-            if ($isCoD || ($gatewayResponse && $gatewayResponse['success'])) {
+            // Clear cart only for COD orders (confirmed immediately)
+            // For gateway payments, cart will be cleared when payment is successful
+            if ($isCoD) {
                 $cart->items()->delete();
             }
 

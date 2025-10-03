@@ -33,10 +33,22 @@ class RazorpayService
                 ]
             ];
 
+            Log::info('Creating Razorpay order', [
+                'order_id' => $order->order_id,
+                'amount' => $orderData['amount'],
+                'key_id' => $this->keyId,
+                'api_endpoint' => $this->apiEndpoint
+            ]);
+
             $response = Http::withBasicAuth($this->keyId, $this->keySecret)
                 ->post($this->apiEndpoint . '/orders', $orderData);
 
             $result = $response->json();
+
+            Log::info('Razorpay API response', [
+                'status_code' => $response->status(),
+                'response' => $result
+            ]);
 
             if ($response->successful()) {
                 return [

@@ -12,6 +12,8 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
+        'payment/phonepe/callback',
+        'api/webhooks/payments/phonepe',
+        'webhooks/*'
     ];
 }

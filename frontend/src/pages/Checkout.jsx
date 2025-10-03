@@ -270,6 +270,22 @@ export default function Checkout(){
   const handleRazorpayPayment = (checkoutResponse) => {
     const { razorpay, order } = checkoutResponse
     
+    console.log('Razorpay payment data:', razorpay)
+    console.log('Window Razorpay available:', typeof window.Razorpay)
+    
+    // Check if Razorpay is loaded
+    if (typeof window.Razorpay === 'undefined') {
+      toast.error('Razorpay SDK not loaded. Please refresh the page and try again.')
+      return
+    }
+    
+    // Validate required data
+    if (!razorpay || !razorpay.key || !razorpay.order_id) {
+      toast.error('Invalid payment configuration. Please try again.')
+      console.error('Missing Razorpay data:', razorpay)
+      return
+    }
+    
     const options = {
       key: razorpay.key,
       amount: razorpay.amount,
@@ -317,8 +333,38 @@ export default function Checkout(){
       }
     }
 
-    const rzp = new window.Razorpay(options)
-    rzp.open()
+    console.log('Creating Razorpay instance with options:', options)
+    
+    // Check if this is a mock payment
+    if (razorpay.mock) {
+      console.log('Mock Razorpay payment detected, showing test interface')
+      // For mock payments, show a simple confirmation dialog
+      const proceed = window.confirm('Mock Razorpay Payment\n\nAmount: ₹' + (razorpay.amount / 100) + '\nOrder: ' + razorpay.order_id + '\n\nProceed with test payment?')
+      
+      if (proceed) {
+        // Simulate successful payment
+        const mockResponse = {
+          razorpay_payment_id: 'pay_mock_' + Date.now(),
+          razorpay_order_id: razorpay.order_id,
+          razorpay_signature: 'mock_signature_' + Date.now()
+        }
+        
+        // Call the success handler
+        options.handler(mockResponse)
+      } else {
+        toast.error('Payment cancelled')
+      }
+      return
+    }
+    
+    try {
+      const rzp = new window.Razorpay(options)
+      console.log('Razorpay instance created successfully')
+      rzp.open()
+    } catch (error) {
+      console.error('Error creating Razorpay instance:', error)
+      toast.error('Error opening Razorpay checkout: ' + error.message)
+    }
   }
 
   const placeOrder = async () => {
@@ -421,10 +467,15 @@ export default function Checkout(){
 
       const res = await api.checkout(payload, token)
       
+      console.log('Checkout API response:', res)
+      
       // Handle different payment scenarios
       if (res.requires_payment) {
         // Payment gateway required
+        console.log('Payment required. Gateway:', res.payment_gateway)
+        
         if (res.payment_gateway === 'razorpay' && res.razorpay) {
+          console.log('Initializing Razorpay payment with data:', res.razorpay)
           // Initialize Razorpay payment
           handleRazorpayPayment(res)
           return // Don't proceed to confirmation yet
@@ -433,6 +484,12 @@ export default function Checkout(){
           window.location.href = res.payment_url
           return // Don't proceed to confirmation yet
         } else {
+          console.error('Payment gateway issue:', {
+            gateway: res.payment_gateway,
+            has_razorpay_data: !!res.razorpay,
+            has_payment_url: !!res.payment_url,
+            full_response: res
+          })
           toast.error('Payment gateway not available. Please try again.')
           return
         }

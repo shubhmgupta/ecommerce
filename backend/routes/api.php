@@ -159,6 +159,12 @@ Route::post('webhooks/payments/{gateway}', [\App\Http\Controllers\API\PaymentWeb
 Route::middleware('auth:sanctum')->group(function(){
     Route::post('payment/verify/razorpay', [\App\Http\Controllers\API\PaymentVerificationController::class, 'verifyRazorpay']);
     Route::post('payment/verify/phonepe', [\App\Http\Controllers\API\PaymentVerificationController::class, 'verifyPhonePe']);
+});
+
+// Webhook routes (outside auth middleware)
+Route::post('/webhooks/payments/phonepe', [\App\Http\Controllers\PaymentCallbackController::class, 'phonePeWebhook']);
+
+Route::middleware('auth:sanctum')->group(function () {
     
     // Admin routes
     Route::prefix('admin')->group(function() {

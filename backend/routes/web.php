@@ -16,3 +16,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+
+// PhonePe Payment Routes
+Route::post('/payment/phonepe/callback', [App\Http\Controllers\PaymentCallbackController::class, 'phonePeCallback'])->name('phonepe.callback');
+Route::get('/payment/phonepe/mock', [App\Http\Controllers\PaymentCallbackController::class, 'phonePeMock'])->name('phonepe.mock');
