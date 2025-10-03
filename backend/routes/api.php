@@ -32,6 +32,8 @@ use App\Http\Controllers\API\PaymentMethodController;
 use App\Http\Controllers\API\PaymentOptionController;
 use App\Http\Controllers\API\Admin\ProductAttributeAdminController;
 use App\Http\Controllers\API\PaymentController;
+use App\Http\Controllers\API\PaymentVerificationController;
+use App\Http\Controllers\API\AdminOrderController;
 
 Route::post('register',[AuthController::class,'register']);
 Route::post('login',[AuthController::class,'login']);
@@ -152,3 +154,17 @@ Route::post('payment-options/{id}/calculate-fees', [PaymentOptionController::cla
 
 // Payment gateway webhooks (public endpoints)
 Route::post('webhooks/payments/{gateway}', [\App\Http\Controllers\API\PaymentWebhookController::class, 'handle']);
+
+// Payment verification (authenticated endpoints)
+Route::middleware('auth:sanctum')->group(function(){
+    Route::post('payment/verify/razorpay', [\App\Http\Controllers\API\PaymentVerificationController::class, 'verifyRazorpay']);
+    Route::post('payment/verify/phonepe', [\App\Http\Controllers\API\PaymentVerificationController::class, 'verifyPhonePe']);
+    
+    // Admin routes
+    Route::prefix('admin')->group(function() {
+        Route::get('orders', [\App\Http\Controllers\API\AdminOrderController::class, 'index']);
+        Route::get('orders/{id}', [\App\Http\Controllers\API\AdminOrderController::class, 'show']);
+        Route::put('orders/{id}/status', [\App\Http\Controllers\API\AdminOrderController::class, 'updateStatus']);
+        Route::get('dashboard/stats', [\App\Http\Controllers\API\AdminOrderController::class, 'getPaymentStats']);
+    });
+});

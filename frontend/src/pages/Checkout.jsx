@@ -266,6 +266,61 @@ export default function Checkout(){
     return () => { mounted = false }
   }, [total])
 
+  // Handle Razorpay payment
+  const handleRazorpayPayment = (checkoutResponse) => {
+    const { razorpay, order } = checkoutResponse
+    
+    const options = {
+      key: razorpay.key,
+      amount: razorpay.amount,
+      currency: razorpay.currency,
+      name: razorpay.name,
+      description: razorpay.description,
+      order_id: razorpay.order_id,
+      prefill: razorpay.prefill,
+      theme: {
+        color: '#3B82F6'
+      },
+      handler: async function (response) {
+        try {
+          // Payment successful, verify on backend
+          const verifyResponse = await fetch('http://localhost:8000/api/payment/verify/razorpay', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_signature: response.razorpay_signature,
+              order_id: order.order_id
+            })
+          })
+          
+          if (verifyResponse.ok) {
+            toast.success('Payment successful!')
+            await refresh() // Clear cart
+            navigate('/order-confirmation', { state: { order: checkoutResponse } })
+          } else {
+            toast.error('Payment verification failed')
+          }
+        } catch (error) {
+          console.error('Payment verification error:', error)
+          toast.error('Payment verification failed')
+        }
+      },
+      modal: {
+        ondismiss: function() {
+          toast.error('Payment cancelled')
+        }
+      }
+    }
+
+    const rzp = new window.Razorpay(options)
+    rzp.open()
+  }
+
   const placeOrder = async () => {
     if (!agree) return toast.error('Please agree to terms')
     
@@ -294,7 +349,22 @@ export default function Checkout(){
     setLoading(true)
     setNetworkError(null)
     try{
-      // Build items
+      // Debug: Check cart state before checkout
+      console.log('Cart before checkout:', cart)
+      console.log('Cart items:', cart?.items || 'No items')
+      
+      // Validate cart with backend before proceeding
+      console.log('Validating cart with backend...')
+      const currentCart = await api.getCart()
+      console.log('Backend cart:', currentCart)
+      
+      if (!currentCart || !currentCart.items || currentCart.items.length === 0) {
+        toast.error('Your cart appears to be empty. This may have happened if items were removed in another tab or session. Please add items to your cart before checkout.')
+        await refresh() // Refresh the frontend cart to match backend
+        return
+      }
+      
+      // Build items for debugging (not sent to backend)
       const items = (cart.items||[]).map(i => ({ product_id: i.product_id, variant_id: i.variant_id, qty: i.qty, price_at_add: i.price_at_add }))
 
       // Helper: map frontend address shape to backend expected field names
@@ -344,19 +414,36 @@ export default function Checkout(){
       }
 
       const payload = {
-        items,
         payment_method: paymentMethod,
-        subtotal, shipping, tax, total,
         ...(appliedCoupon && appliedCoupon.code ? { coupon_code: appliedCoupon.code } : {}),
         ...(shipping_address_id ? { shipping_address_id } : { shipping_address: shipping_address_payload })
       }
 
-  const res = await api.checkout(payload, token)
-  toast.success('Order placed successfully')
-      // clear cart by refreshing (server will return empty cart for logged-in)
-      await refresh()
-  // Navigate to a confirmation page and pass the server response for display
-  navigate('/order-confirmation', { state: { order: res } })
+      const res = await api.checkout(payload, token)
+      
+      // Handle different payment scenarios
+      if (res.requires_payment) {
+        // Payment gateway required
+        if (res.payment_gateway === 'razorpay' && res.razorpay) {
+          // Initialize Razorpay payment
+          handleRazorpayPayment(res)
+          return // Don't proceed to confirmation yet
+        } else if (res.payment_gateway === 'phonepe' && res.payment_url) {
+          // Redirect to PhonePe
+          window.location.href = res.payment_url
+          return // Don't proceed to confirmation yet
+        } else {
+          toast.error('Payment gateway not available. Please try again.')
+          return
+        }
+      } else {
+        // COD order - completed successfully
+        toast.success('Order placed successfully!')
+        // Clear cart by refreshing (server will return empty cart for logged-in)
+        await refresh()
+        // Navigate to confirmation page
+        navigate('/order-confirmation', { state: { order: res } })
+      }
     }catch(e){
       console.error('checkout failed', e)
       // network-level failure (our request throws a special object)
@@ -463,7 +550,13 @@ export default function Checkout(){
                   </div>
                 ) : paymentOptions.length > 0 ? (
                   paymentOptions
-                    .filter(option => option.is_enabled !== false) // Show all enabled options
+                    .filter(option => {
+                      // Only show COD, PhonePe, and Razorpay
+                      const allowedGateways = ['cod', 'phonepe', 'razorpay'];
+                      const allowedMethods = ['cod', 'phonepe', 'razorpay'];
+                      return option.is_enabled !== false && 
+                             (allowedGateways.includes(option.gateway) || allowedMethods.includes(option.method_type));
+                    })
                     .map((option) => {
                       const optionId = option.code || option.gateway || option.method_type || option.id
                       const optionName = option.name || option.display_name || option.title || option.label

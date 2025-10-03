@@ -4,8 +4,6 @@ import {
   Filter, 
   Download, 
   Eye, 
-  Edit, 
-  Trash2,
   Package,
   Truck,
   CheckCircle,
@@ -200,12 +198,66 @@ export default function AdminOrders() {
   const [showOrderModal, setShowOrderModal] = useState(false)
   const [loadingOrderDetails, setLoadingOrderDetails] = useState(false)
 
+  // Comprehensive order status definitions with business logic
   const orderStatuses = {
+    // Payment-related statuses
+    payment_pending: { label: 'Payment Pending', color: 'bg-orange-100 text-orange-800', icon: Clock },
+    payment_failed: { label: 'Payment Failed', color: 'bg-red-100 text-red-800', icon: XCircle },
+    
+    // Order fulfillment statuses
     pending: { label: 'Pending', color: 'bg-yellow-100 text-yellow-800', icon: Clock },
-    processing: { label: 'Processing', color: 'bg-blue-100 text-blue-800', icon: Package },
+    confirmed: { label: 'Confirmed', color: 'bg-blue-100 text-blue-800', icon: CheckCircle },
+    processing: { label: 'Processing', color: 'bg-indigo-100 text-indigo-800', icon: Package },
+    packed: { label: 'Packed', color: 'bg-teal-100 text-teal-800', icon: Package },
     shipped: { label: 'Shipped', color: 'bg-purple-100 text-purple-800', icon: Truck },
+    out_for_delivery: { label: 'Out for Delivery', color: 'bg-pink-100 text-pink-800', icon: Truck },
     delivered: { label: 'Delivered', color: 'bg-green-100 text-green-800', icon: CheckCircle },
-    cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: XCircle }
+    cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: XCircle },
+    returned: { label: 'Returned', color: 'bg-gray-100 text-gray-800', icon: XCircle }
+  }
+
+  // Define valid status transitions based on current status and payment status
+  const getValidNextStatuses = (currentStatus, paymentStatus, paymentMethod) => {
+    // If payment failed, only allow cancelled or retry
+    if (paymentStatus === 'failed' || paymentStatus === 'declined') {
+      return ['payment_failed', 'cancelled']
+    }
+
+    // If payment is pending
+    if (paymentStatus === 'pending' || paymentStatus === 'initiated') {
+      if (paymentMethod === 'cod') {
+        // COD can proceed to confirmed even with pending payment
+        return ['confirmed', 'cancelled']
+      }
+      // Online payments need payment completion first
+      return ['payment_pending', 'cancelled']
+    }
+
+    // Payment completed or COD - normal order flow
+    switch (currentStatus) {
+      case 'payment_pending':
+        return ['confirmed', 'cancelled']
+      case 'pending':
+        return ['confirmed', 'cancelled']
+      case 'confirmed':
+        return ['processing', 'cancelled']
+      case 'processing':
+        return ['packed', 'cancelled']
+      case 'packed':
+        return ['shipped', 'cancelled']
+      case 'shipped':
+        return ['out_for_delivery', 'delivered', 'returned']
+      case 'out_for_delivery':
+        return ['delivered', 'returned']
+      case 'delivered':
+        return ['returned'] // Can only return after delivery
+      case 'cancelled':
+      case 'returned':
+      case 'payment_failed':
+        return [] // Final states - no further transitions
+      default:
+        return ['confirmed', 'cancelled']
+    }
   }
 
   const fetchOrders = async (page = 1) => {
@@ -228,16 +280,35 @@ export default function AdminOrders() {
       
       // Increase page size to show more orders at once
       const response = await api.adminGetAllOrders(page, 50, filters)
-      setOrders(response.orders || [])
-      setTotalPages(response.totalPages || 1)
+      
+      // Handle Laravel pagination structure
+      const ordersData = response.orders?.data || response.orders || []
+      const totalPages = response.orders?.last_page || response.totalPages || 1
+      
+      setOrders(ordersData)
+      setTotalPages(totalPages)
       setConnectionError(false)
       
-      if (response.orders && response.orders.length > 0) {
-        toast.success(`${response.orders.length} orders loaded successfully`)
+      if (ordersData && ordersData.length > 0) {
+        toast.success(`${ordersData.length} orders loaded successfully`)
       } else if (searchTerm || statusFilter !== 'all') {
-        toast.info('No orders found matching your criteria')
+        toast('No orders found matching your criteria', {
+          icon: 'ℹ️',
+          style: {
+            borderRadius: '10px',
+            background: '#3b82f6',
+            color: '#fff',
+          },
+        })
       } else {
-        toast.info('No orders found in the system')
+        toast('No orders found in the system', {
+          icon: 'ℹ️',
+          style: {
+            borderRadius: '10px',
+            background: '#3b82f6',
+            color: '#fff',
+          },
+        })
       }
     } catch (error) {
       console.error('Error fetching orders:', error)
@@ -323,7 +394,7 @@ export default function AdminOrders() {
     setSelectedOrders(
       selectedOrders.length === orders.length 
         ? [] 
-        : orders.map(order => order.id)
+        : orders.map(order => order.order_id)
     )
   }
 
@@ -331,13 +402,20 @@ export default function AdminOrders() {
   const filteredOrders = orders
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
+    if (!dateString) return '—'
+    try {
+      const date = new Date(dateString)
+      if (isNaN(date.getTime())) return '—'
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    } catch (error) {
+      return '—'
+    }
   }
 
   const formatCurrency = (amount) => {
@@ -419,7 +497,9 @@ export default function AdminOrders() {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {Object.entries(orderStatuses).map(([status, config]) => {
           const StatusIcon = config.icon
-          const count = orders.filter(order => order.status === status).length
+          const count = Array.isArray(orders) ? orders.filter(order => 
+            (order.order_status === status) || (order.status === status)
+          ).length : 0
           return (
             <div key={status} className="bg-white rounded-lg shadow-sm p-4">
               <div className="flex items-center justify-between">
@@ -460,7 +540,9 @@ export default function AdminOrders() {
             >
               <option value="all">All Status ({orders.length} orders)</option>
               {Object.entries(orderStatuses).map(([status, config]) => {
-                const count = orders.filter(order => order.status === status).length
+                const count = Array.isArray(orders) ? orders.filter(order => 
+                  (order.order_status === status) || (order.status === status)
+                ).length : 0
                 return (
                   <option key={status} value={status}>{config.label} ({count})</option>
                 )
@@ -509,19 +591,19 @@ export default function AdminOrders() {
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredOrders.map((order) => {
-                const StatusIcon = orderStatuses[order.status]?.icon || Clock
+                const StatusIcon = orderStatuses[order.order_status]?.icon || Clock
                 return (
-                  <tr key={order.id} className="hover:bg-gray-50">
+                  <tr key={order.order_id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <input
                         type="checkbox"
-                        checked={selectedOrders.includes(order.id)}
-                        onChange={() => handleSelectOrder(order.id)}
+                        checked={selectedOrders.includes(order.order_id)}
+                        onChange={() => handleSelectOrder(order.order_id)}
                         className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
                       />
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">{order.id}</div>
+                      <div className="text-sm font-medium text-gray-900">{order.order_id}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
@@ -535,18 +617,12 @@ export default function AdminOrders() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <select
-                        value={order.status}
-                        onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border-0 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${orderStatuses[order.status]?.color || 'bg-gray-100 text-gray-800'}`}
-                      >
-                        {Object.entries(orderStatuses).map(([status, config]) => (
-                          <option key={status} value={status}>{config.label}</option>
-                        ))}
-                      </select>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${orderStatuses[order.order_status]?.color || 'bg-gray-100 text-gray-800'}`}>
+                        {orderStatuses[order.order_status]?.label || order.order_status}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {order.items_count} items
+                      {order.items_count || 0} {order.items_count === 1 ? 'item' : 'items'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center text-sm font-medium text-gray-900">
@@ -555,25 +631,41 @@ export default function AdminOrders() {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{formatDate(order.created_at)}</div>
+                      <div className="text-sm text-gray-900">{formatDate(order.placed_at || order.created_at)}</div>
                       <div className="text-sm text-gray-500">Updated: {formatDate(order.updated_at)}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex items-center space-x-2">
-                        <button 
-                          onClick={() => fetchOrderDetails(order.id)}
+                        <button
+                          onClick={() => fetchOrderDetails(order.order_id)}
                           disabled={loadingOrderDetails}
-                          className="text-indigo-600 hover:text-indigo-900 disabled:opacity-50"
+                          className="text-indigo-600 hover:text-indigo-900 disabled:opacity-50 mr-2"
                           title="View order details"
                         >
                           <Eye className="h-4 w-4" />
                         </button>
-                        <button className="text-gray-600 hover:text-gray-900" title="Edit order">
-                          <Edit className="h-4 w-4" />
-                        </button>
-                        <button className="text-red-600 hover:text-red-900" title="Delete order">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <select
+                          value={order.order_status || 'pending'}
+                          onChange={(e) => handleStatusChange(order.order_id, e.target.value)}
+                          className="text-xs border rounded px-2 py-1 bg-white"
+                          title="Update order status"
+                        >
+                          {/* Current status always available */}
+                          <option value={order.order_status || 'pending'}>
+                            {orderStatuses[order.order_status]?.label || 'Current Status'}
+                          </option>
+                          
+                          {/* Valid next statuses */}
+                          {getValidNextStatuses(
+                            order.order_status || 'pending', 
+                            order.payment_status || 'pending',
+                            order.payment_method || 'cod'
+                          ).filter(status => status !== (order.order_status || 'pending')).map(status => (
+                            <option key={status} value={status}>
+                              → {orderStatuses[status]?.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </td>
                   </tr>
@@ -743,7 +835,7 @@ export default function AdminOrders() {
                         {selectedOrderDetails.payment_status}
                       </span>
                     </p>
-                    <p><span className="font-medium">Placed At:</span> {formatDate(selectedOrderDetails.placed_at)}</p>
+                    <p><span className="font-medium">Placed At:</span> {formatDate(selectedOrderDetails.placed_at || selectedOrderDetails.created_at)}</p>
                   </div>
                 </div>
               </div>
@@ -834,9 +926,11 @@ export default function AdminOrders() {
                               )}
                               {item.item_attributes && (
                                 <p className="text-sm text-gray-400">
-                                  {Object.entries(item.item_attributes).map(([key, value]) => 
-                                    `${key}: ${value}`
-                                  ).join(', ')}
+                                  {Object.entries(item.item_attributes).map(([key, value], attrIndex) => (
+                                    <span key={`${key}-${attrIndex}`}>
+                                      {attrIndex > 0 && ', '}{key}: {value}
+                                    </span>
+                                  ))}
                                 </p>
                               )}
                             </div>

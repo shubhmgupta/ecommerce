@@ -40,4 +40,10 @@ class Order extends Model
     {
         return $this->belongsTo(Address::class, 'billing_address_id', 'id');
     }
+
+    // Add items count accessor for admin interface
+    public function getItemsCountAttribute()
+    {
+        return $this->items()->count();
+    }
 }

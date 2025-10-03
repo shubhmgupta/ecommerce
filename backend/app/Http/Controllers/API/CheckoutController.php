@@ -12,6 +12,9 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Coupon;
 use App\Models\CouponRedemption;
+use App\Models\PaymentOption;
+use App\Services\PhonePeService;
+use App\Services\RazorpayService;
 
 class CheckoutController extends Controller
 {
@@ -21,23 +24,50 @@ class CheckoutController extends Controller
         if (!$user) return response()->json(['message'=>'Unauthorized'],401);
 
         $cart = Cart::where('user_id',$user->id)->with('items.product','items.variant')->first();
+        
+        // Debug logging (can be removed in production)
+        \Log::info('Checkout attempt', [
+            'user_id' => $user->id,
+            'cart_exists' => $cart ? 'yes' : 'no',
+            'cart_items_count' => $cart ? $cart->items->count() : 0,
+        ]);
+        
         if (!$cart || $cart->items->isEmpty()) return response()->json(['message'=>'Cart empty'],400);
 
         $data = $request->validate([
             'shipping_address_id' => 'required|integer|exists:addresses,id',
             'billing_address_id' => 'nullable|integer|exists:addresses,id',
-            'payment_method' => 'required|in:gateway,cod,wallet,phonepe,razorpay,cash_on_delivery,phone_pe,card,upi',
+            'payment_method' => 'required|in:gateway,cod,wallet,phonepe,razorpay,cash_on_delivery,phone_pe,card,upi,netbanking,internal',
             'coupon_code' => 'nullable|string'
         ]);
 
         return DB::transaction(function() use($user,$cart,$data){
-            // Build order
+            // Build order - calculate subtotal (tax-exclusive) and tax separately
             $subtotal = 0;
-            foreach($cart->items as $item){
-                $subtotal += $item->price_at_add * $item->qty;
-            }
-            $shipping = 0;
             $tax = 0;
+            
+            foreach($cart->items as $item){
+                $variant = null;
+                if (!empty($item->variant_id)) {
+                    $variant = $item->variant ?? \App\Models\ProductVariant::find($item->variant_id);
+                }
+                $rate = $variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
+                $amount = $item->price_at_add * $item->qty;
+                
+                if ($rate > 0) {
+                    // Tax-inclusive calculation: base = amount / (1 + rate/100)
+                    $base = round($amount / (1 + ($rate/100)), 2);
+                    $itemTax = $amount - $base;
+                } else {
+                    $base = $amount;
+                    $itemTax = 0;
+                }
+                
+                $subtotal += $base;
+                $tax += $itemTax;
+            }
+            
+            $shipping = 0;
             $discount = 0;
 
             // apply coupon if provided
@@ -65,25 +95,12 @@ class CheckoutController extends Controller
                 }
             }
 
-            // compute total tax by summing per-item tax (variant-level overrides product-level)
-            $tax = 0;
-            foreach($cart->items as $item){
-                // ensure we prefer the authoritative variant tax_rate if available
-                $variant = null;
-                if (!empty($item->variant_id)) {
-                    $variant = $item->variant ?? \App\Models\ProductVariant::find($item->variant_id);
-                }
-                $rate = $variant?->tax_rate ?? $item->product?->tax_rate ?? 0;
-                $itemTax = round(($item->price_at_add * $item->qty) * ($rate/100), 2);
-                $tax += $itemTax;
-            }
-
             $grand = $subtotal + $shipping + $tax - $discount;
 
             // Determine order and payment status based on payment method
             $isCoD = in_array($data['payment_method'], ['cod', 'cash_on_delivery']);
-            $orderStatus = $isCoD ? 'confirmed' : 'pending';
-            $paymentStatus = $isCoD ? 'pending' : 'pending'; // CoD payment is pending until delivery
+            $orderStatus = $isCoD ? 'confirmed' : 'payment_pending'; // Gateway payments need payment first
+            $paymentStatus = $isCoD ? 'pending' : 'initiated'; // CoD payment is pending until delivery
 
             $order = Order::create([
                 'user_id'=>$user->id,
@@ -184,10 +201,79 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            // Clear cart
-            $cart->items()->delete();
+            // Handle payment gateway integration for non-COD payments
+            $gatewayResponse = null;
+            if (!$isCoD) {
+                $paymentOption = PaymentOption::where('gateway', $data['payment_method'])->orWhere('method_type', $data['payment_method'])->first();
+                
+                if ($paymentOption && $paymentOption->is_enabled) {
+                    $gatewayConfig = json_decode($paymentOption->gateway_config, true);
+                    
+                    try {
+                        if ($paymentOption->gateway === 'phonepe') {
+                            $service = new PhonePeService($gatewayConfig);
+                            $gatewayResponse = $service->createPayment($order);
+                        } elseif ($paymentOption->gateway === 'razorpay') {
+                            $service = new RazorpayService($gatewayConfig);
+                            $gatewayResponse = $service->createOrder($order);
+                        }
 
-            return response()->json(['order'=>$order,'payment'=>$payment],201);
+                        if ($gatewayResponse && $gatewayResponse['success']) {
+                            // Update payment record with gateway details
+                            $payment->update([
+                                'payment_gateway' => $paymentOption->gateway,
+                                'gateway_payment_id' => $gatewayResponse['razorpay_order_id'] ?? $gatewayResponse['transaction_id'] ?? null,
+                                'gateway_response' => json_encode($gatewayResponse)
+                            ]);
+                        }
+                    } catch (\Exception $e) {
+                        \Log::error('Payment gateway error: ' . $e->getMessage());
+                        // Continue with order creation even if gateway fails
+                    }
+                }
+            }
+
+            $response = [
+                'success' => true,
+                'order' => $order,
+                'payment' => $payment,
+                'requires_payment' => !$isCoD,
+                'message' => $isCoD ? 'Order placed successfully!' : 'Order created. Please complete payment.'
+            ];
+            
+            // Add payment gateway details for non-COD payments
+            if (!$isCoD && $gatewayResponse && $gatewayResponse['success']) {
+                $response['payment_gateway'] = $paymentOption->gateway;
+                $response['payment_url'] = $gatewayResponse['payment_url'] ?? null;
+                $response['gateway_order_id'] = $gatewayResponse['razorpay_order_id'] ?? null;
+                
+                // Add Razorpay specific data for frontend integration
+                if ($paymentOption->gateway === 'razorpay') {
+                    $response['razorpay'] = [
+                        'key' => $gatewayConfig['key_id'],
+                        'order_id' => $gatewayResponse['razorpay_order_id'],
+                        'amount' => $gatewayResponse['amount'],
+                        'currency' => $gatewayResponse['currency'],
+                        'name' => config('app.name'),
+                        'description' => 'Order #' . $order->order_number,
+                        'prefill' => [
+                            'name' => $user->name,
+                            'email' => $user->email,
+                        ]
+                    ];
+                }
+            } elseif (!$isCoD) {
+                // Payment gateway failed
+                $response['error'] = 'Payment gateway unavailable. Please try again.';
+                return response()->json($response, 422);
+            }
+
+            // Clear cart only for COD orders or successful gateway initialization
+            if ($isCoD || ($gatewayResponse && $gatewayResponse['success'])) {
+                $cart->items()->delete();
+            }
+
+            return response()->json($response, 201);
         });
     }
 }

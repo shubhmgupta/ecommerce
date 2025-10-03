@@ -32,11 +32,11 @@ class PaymentOptionSeeder extends Seeder
             ],
             [
                 'gateway' => 'phonepe',
-                'method_type' => 'upi',
+                'method_type' => 'phonepe',
                 'display_name' => 'PhonePe',
                 'description' => 'Pay instantly with PhonePe UPI',
                 'icon' => '📱',
-                'is_enabled' => false, // Admin can enable this
+                'is_enabled' => true, // Enabled for testing
                 'sort_order' => 2,
                 'min_amount' => 1,
                 'max_amount' => 100000,
@@ -46,19 +46,19 @@ class PaymentOptionSeeder extends Seeder
                 'supports_partial_refund' => true,
                 'currency' => 'INR',
                 'gateway_config' => json_encode([
-                    'app_id' => '',
-                    'merchant_id' => '',
-                    'salt_key' => '',
-                    'salt_index' => '',
+                    'merchant_id' => env('PHONEPE_MERCHANT_ID', 'PGTESTPAYUAT'),
+                    'salt_key' => env('PHONEPE_SALT_KEY', '099eb0cd-02cf-4e2a-8aca-3e6c6aff0399'),
+                    'salt_index' => env('PHONEPE_SALT_INDEX', '1'),
+                    'api_endpoint' => env('PHONEPE_API_ENDPOINT', 'https://api-preprod.phonepe.com/apis/pg-sandbox')
                 ])
             ],
             [
                 'gateway' => 'razorpay',
-                'method_type' => 'gateway',
+                'method_type' => 'razorpay',
                 'display_name' => 'Razorpay',
                 'description' => 'Credit/Debit Card, UPI, Net Banking & Wallets',
                 'icon' => '💳',  
-                'is_enabled' => false, // Admin can enable this
+                'is_enabled' => true, // Enabled for testing
                 'sort_order' => 3,
                 'min_amount' => 1,
                 'max_amount' => 500000,
@@ -68,9 +68,10 @@ class PaymentOptionSeeder extends Seeder
                 'supports_partial_refund' => true,
                 'currency' => 'INR',
                 'gateway_config' => json_encode([
-                    'key_id' => '',
-                    'key_secret' => '',
-                    'webhook_secret' => '',
+                    'key_id' => env('RAZORPAY_KEY_ID'),
+                    'key_secret' => env('RAZORPAY_KEY_SECRET'),
+                    'webhook_secret' => env('RAZORPAY_WEBHOOK_SECRET', ''),
+                    'api_endpoint' => 'https://api.razorpay.com/v1'
                 ])
             ]
         ];
