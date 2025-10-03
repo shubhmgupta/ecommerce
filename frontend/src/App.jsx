@@ -24,6 +24,7 @@ import AdminLayout from './pages/admin/AdminLayout'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import AdminProfile from './pages/admin/AdminProfile'
 import AdminOrders from './pages/admin/AdminOrders'
+import AdminPaymentOptions from './pages/admin/AdminPaymentOptions'
 import AdminManageProductsCategories from './pages/admin/AdminManageProductsCategories'
 import CategoriesPage from './pages/admin/CategoriesPage'
 import CouponsPage from './pages/admin/CouponsPage'
@@ -79,6 +80,7 @@ function InnerApp(){
               <Route path="dashboard" element={<AdminDashboard />} />
               <Route path="profile" element={<AdminProfile />} />
               <Route path="orders" element={<AdminOrders />} />
+              <Route path="payment-options" element={<AdminPaymentOptions />} />
               <Route path="products" element={<AdminManageProductsCategories />} />
               <Route path="categories" element={<CategoriesPage />} />
               <Route path="coupons" element={<CouponsPage />} />
