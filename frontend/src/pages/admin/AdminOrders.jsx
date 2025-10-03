@@ -272,7 +272,7 @@ export default function AdminOrders() {
       }
       
       if (statusFilter !== 'all') {
-        filters.status = statusFilter
+        filters.order_status = statusFilter
       }
       if (searchTerm) {
         filters.search = searchTerm

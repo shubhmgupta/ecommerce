@@ -36,6 +36,19 @@ class AdminOrderController extends Controller
             $query->whereDate('placed_at', '<=', $request->to_date);
         }
 
+        // Search functionality
+        if ($request->has('search') && $request->search) {
+            $searchTerm = $request->search;
+            $query->where(function($q) use ($searchTerm) {
+                $q->where('order_number', 'like', "%{$searchTerm}%")
+                  ->orWhere('order_id', 'like', "%{$searchTerm}%")
+                  ->orWhereHas('user', function($userQuery) use ($searchTerm) {
+                      $userQuery->where('name', 'like', "%{$searchTerm}%")
+                               ->orWhere('email', 'like', "%{$searchTerm}%");
+                  });
+            });
+        }
+
         $orders = $query->paginate(15);
 
         // Append items_count to each order for admin interface

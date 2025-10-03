@@ -176,7 +176,7 @@ class OrdersAdminController extends Controller
     {
         try {
             $request->validate([
-                'status' => 'required|in:pending,processing,shipped,delivered,cancelled'
+                'status' => 'required|in:payment_pending,payment_failed,pending,confirmed,processing,packed,shipped,out_for_delivery,delivered,cancelled,returned'
             ]);
             
             $order = Order::where('order_id', $id)->firstOrFail();
@@ -223,7 +223,7 @@ class OrdersAdminController extends Controller
             $request->validate([
                 'order_ids' => 'required|array',
                 'order_ids.*' => 'required|string',
-                'status' => 'required|in:pending,processing,shipped,delivered,cancelled'
+                'status' => 'required|in:payment_pending,payment_failed,pending,confirmed,processing,packed,shipped,out_for_delivery,delivered,cancelled,returned'
             ]);
             
             $updated = 0;
