@@ -1,379 +1,344 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { Menu, Search, ShoppingCart, User, MapPin, Package, LogOut, X } from 'lucide-react'
+import { Menu, Search, ShoppingCart, User, LogOut, X, ChevronDown } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 
 export default function Navbar() {
   const { user, logout } = useAuth()
-  const [isOpen, setIsOpen] = useState(false)
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false)
   const [search, setSearch] = useState('')
   const navigate = useNavigate()
+  const userMenuRef = useRef(null)
   const isAdmin = user?.role === 'admin'
 
-  const mainLinks = useMemo(() => {
-    if (isAdmin) {
-      return [
-        { to: '/admin', label: 'Dashboard' },
+  // Close user menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
+        setIsUserMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const navigationLinks = isAdmin 
+    ? [
+        { to: '/admin', label: 'Dashboard', end: true },
         { to: '/admin/products', label: 'Products' },
         { to: '/admin/categories', label: 'Categories' },
         { to: '/admin/orders', label: 'Orders' },
-        { to: '/admin/payment-options', label: 'Payments' },
-        { to: '/admin/coupons', label: 'Coupons' },
       ]
-    }
+    : [
+        { to: '/', label: 'Home', end: true },
+        { to: '/products', label: 'Shop' },
+        { to: '/categories', label: 'Categories' },
+      ]
 
-    return [
-      { to: '/', label: 'Home', end: true },
-      { to: '/products', label: 'Shop' },
-      { to: '/categories', label: 'Categories' },
-    ]
-  }, [isAdmin])
-
-  const desktopAccountLinks = useMemo(() => {
-    if (!user || isAdmin) {
-      return []
-    }
-
-    return [
-      { to: '/account', label: 'Account', end: true },
-      { to: '/account/addresses', label: 'Addresses' },
-      { to: '/orders', label: 'Orders' },
-    ]
-  }, [user, isAdmin])
-
-  const desktopLinks = useMemo(() => {
-    if (isAdmin) {
-      return mainLinks
-    }
-
-    const combined = [...mainLinks]
-
-    desktopAccountLinks.forEach((link) => {
-      if (!combined.some((existing) => existing.to === link.to)) {
-        combined.push(link)
-      }
-    })
-
-    return combined
-  }, [isAdmin, mainLinks, desktopAccountLinks])
-
-  const accountMenuLinks = useMemo(() => (
-    [
-      { to: '/account', label: 'Account overview', icon: User },
-      { to: '/account/addresses', label: 'Saved addresses', icon: MapPin },
-      { to: '/orders', label: 'Orders & returns', icon: Package },
-    ]
-  ), [])
+  const userMenuLinks = isAdmin 
+    ? []
+    : [
+        { to: '/account', label: 'My Account' },
+        { to: '/orders', label: 'Orders' },
+        { to: '/account/addresses', label: 'Addresses' },
+      ]
 
   const handleSearch = (e) => {
     e.preventDefault()
     const trimmed = search.trim()
     if (trimmed) {
       navigate(`/search?search=${encodeURIComponent(trimmed)}`)
-      setIsOpen(false)
+      setIsMobileMenuOpen(false)
     }
   }
 
-  const handleLogout = () => {
-    if (typeof logout === 'function') {
-      Promise.resolve(logout()).finally(() => setIsOpen(false))
-    } else {
-      setIsOpen(false)
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch (error) {
+      console.error('Logout failed:', error)
+    } finally {
+      setIsUserMenuOpen(false)
+      setIsMobileMenuOpen(false)
     }
   }
 
-  const closeMenu = () => setIsOpen(false)
-  const mainSectionTitle = isAdmin ? 'Admin shortcuts' : 'Browse'
+  const closeMobileMenu = () => setIsMobileMenuOpen(false)
 
   return (
-    <header className="bg-white shadow-sm sticky top-0 z-50 w-full">
-      <div className="w-full px-4 py-3 flex flex-wrap items-center gap-3 md:gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            className="md:hidden p-2 rounded-md text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            onClick={() => setIsOpen(true)}
-            aria-label="Open navigation menu"
-          >
-            <Menu size={20} />
-          </button>
-          <Link to="/" className="text-lg font-semibold text-gray-900 md:hidden" aria-label="Go to homepage">
-            Anpurna Vision
-          </Link>
+    <>
+      <nav className="bg-white shadow-sm border-b border-gray-100 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            {/* Logo */}
+            <div className="flex items-center">
+              <Link to="/" className="flex items-center space-x-2">
+                <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+                  <span className="text-white font-bold text-sm">AV</span>
+                </div>
+                <span className="text-xl font-bold text-gray-900 hidden sm:block">Anpurna Vision</span>
+              </Link>
+            </div>
+
+            {/* Desktop Navigation */}
+            <div className="hidden md:block">
+              <div className="ml-10 flex items-baseline space-x-8">
+                {navigationLinks.map((link) => (
+                  <NavLink
+                    key={link.to}
+                    to={link.to}
+                    end={link.end}
+                    className={({ isActive }) =>
+                      `px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                        isActive 
+                          ? 'text-indigo-600 bg-indigo-50' 
+                          : 'text-gray-700 hover:text-indigo-600 hover:bg-gray-50'
+                      }`
+                    }
+                  >
+                    {link.label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+
+            {/* Search Bar */}
+            <div className="flex-1 max-w-md mx-4">
+              <form onSubmit={handleSearch} className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type="search"
+                  placeholder="Search products..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                />
+              </form>
+            </div>
+
+            {/* Right Side - Cart, User Menu, Mobile Menu Button */}
+            <div className="flex items-center space-x-4">
+              {/* Cart */}
+              <CartButton />
+
+              {/* User Menu - Desktop */}
+              <div className="hidden md:block">
+                {user ? (
+                  <div className="relative" ref={userMenuRef}>
+                    <button
+                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                      className="flex items-center space-x-2 text-sm font-medium text-gray-700 hover:text-indigo-600 transition-colors p-2 rounded-md hover:bg-gray-50"
+                    >
+                      <div className="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center">
+                        <span className="text-white text-xs font-semibold">
+                          {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+                        </span>
+                      </div>
+                      <span className="hidden lg:block">{user.name || 'Account'}</span>
+                      <ChevronDown className="w-4 h-4" />
+                    </button>
+
+                    {/* User Dropdown */}
+                    {isUserMenuOpen && (
+                      <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none">
+                        <div className="py-1">
+                          {userMenuLinks.map((link) => (
+                            <Link
+                              key={link.to}
+                              to={link.to}
+                              onClick={() => setIsUserMenuOpen(false)}
+                              className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
+                            >
+                              {link.label}
+                            </Link>
+                          ))}
+                          {userMenuLinks.length > 0 && <hr className="my-1" />}
+                          <button
+                            onClick={handleLogout}
+                            className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
+                          >
+                            <LogOut className="inline w-4 h-4 mr-2" />
+                            Logout
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center space-x-2">
+                    <Link
+                      to="/login"
+                      className="px-4 py-2 text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                    >
+                      Login
+                    </Link>
+                    <Link
+                      to="/register"
+                      className="px-4 py-2 text-sm font-medium bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
+                    >
+                      Sign up
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* Mobile menu button */}
+              <div className="md:hidden">
+                <button
+                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                  className="p-2 rounded-md text-gray-700 hover:text-indigo-600 hover:bg-gray-50 transition-colors"
+                >
+                  {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <form
-          onSubmit={handleSearch}
-          className="order-3 w-full md:order-none md:flex-1 md:max-w-xl lg:order-2 lg:max-w-2xl"
-          role="search"
-          aria-label="Search products"
-        >
-          <div className="relative">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-            <input
-              type="search"
-              placeholder="Search products or categories..."
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </form>
-        <div className="order-2 ml-auto flex items-center gap-4 md:gap-5 lg:order-3">
-          <nav
-            className="hidden lg:flex items-center gap-5 text-sm font-medium lg:pl-6 lg:border-l lg:border-gray-200"
-            aria-label={isAdmin ? 'Admin navigation' : 'Primary navigation'}
-          >
-            {desktopLinks.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                end={link.end}
-                className={({ isActive }) => `transition-colors ${isActive ? 'text-indigo-600' : 'text-gray-600 hover:text-indigo-600'}`}
+        {/* Mobile Menu Overlay */}
+        <div className={`fixed inset-0 z-40 md:hidden transition-opacity duration-300 ${isMobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}>
+          {/* Background overlay */}
+          <div 
+            className="fixed inset-0 bg-black bg-opacity-50"
+            onClick={closeMobileMenu}
+          />
+          
+          {/* Slide-out menu */}
+          <div className={`fixed top-0 left-0 h-full w-80 bg-white shadow-xl transform transition-transform duration-300 ease-in-out overflow-y-auto ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            {/* Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <Link to="/" onClick={closeMobileMenu} className="flex items-center space-x-2">
+                <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+                  <span className="text-white font-bold text-sm">AV</span>
+                </div>
+                <span className="text-xl font-bold text-gray-900">Anpurna Vision</span>
+              </Link>
+              <button
+                onClick={closeMobileMenu}
+                className="p-2 rounded-md text-gray-600 hover:bg-gray-100 transition-colors"
               >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="flex items-center gap-2 md:gap-3">
-            <div className="md:hidden">
-              {user ? (
-                <Link
-                  to="/account"
-                  className="p-2 rounded-md text-gray-700 hover:bg-gray-100 transition-colors"
-                  aria-label="Account"
-                  onClick={closeMenu}
-                >
-                  <User size={20} />
-                </Link>
-              ) : (
-                <Link
-                  to="/login"
-                  className="p-2 rounded-md text-gray-700 hover:bg-gray-100 transition-colors"
-                  aria-label="Sign in"
-                  onClick={closeMenu}
-                >
-                  <User size={20} />
-                </Link>
-              )}
+                <X className="w-6 h-6" />
+              </button>
             </div>
-            <div className="hidden md:flex items-center gap-2">
+
+            {/* Search in mobile menu */}
+            <div className="p-4 border-b border-gray-100">
+              <form onSubmit={handleSearch} className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type="search"
+                  placeholder="Search products..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                />
+              </form>
+            </div>
+
+            {/* Navigation Links */}
+            <div className="p-4">
+              <div className="space-y-2">
+                {navigationLinks.map((link) => (
+                  <NavLink
+                    key={link.to}
+                    to={link.to}
+                    end={link.end}
+                    onClick={closeMobileMenu}
+                    className={({ isActive }) =>
+                      `block px-4 py-3 rounded-lg text-base font-medium transition-colors ${
+                        isActive 
+                          ? 'text-indigo-600 bg-indigo-50' 
+                          : 'text-gray-700 hover:text-indigo-600 hover:bg-gray-50'
+                      }`
+                    }
+                  >
+                    {link.label}
+                  </NavLink>
+                ))}
+              </div>
+
+              {/* User Section */}
               {user ? (
-                <ProfileMenu user={user} links={accountMenuLinks} onLogout={handleLogout} />
+                <div className="border-t border-gray-100 pt-6 mt-6">
+                  <div className="flex items-center px-4 mb-4">
+                    <div className="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center mr-3">
+                      <span className="text-white text-sm font-semibold">
+                        {(user.name || user.email || 'U').charAt(0).toUpperCase()}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="text-sm font-medium text-gray-900">{user.name || 'User'}</div>
+                      <div className="text-xs text-gray-500">{user.email}</div>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    {userMenuLinks.map((link) => (
+                      <Link
+                        key={link.to}
+                        to={link.to}
+                        onClick={closeMobileMenu}
+                        className="block px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-indigo-600 hover:bg-gray-50 transition-colors"
+                      >
+                        {link.label}
+                      </Link>
+                    ))}
+                    
+                    <button
+                      onClick={handleLogout}
+                      className="block w-full text-left px-4 py-3 rounded-lg text-base font-medium text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      <LogOut className="inline w-4 h-4 mr-2" />
+                      Logout
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <Link to="/login" className="px-3 py-1.5 text-sm font-medium bg-indigo-600 text-white rounded-md">Login</Link>
-                  <Link to="/register" className="px-3 py-1.5 text-sm font-medium border border-indigo-600 text-indigo-600 rounded-md">Register</Link>
+                <div className="border-t border-gray-100 pt-6 mt-6 space-y-3">
+                  <Link
+                    to="/login"
+                    onClick={closeMobileMenu}
+                    className="block px-4 py-3 rounded-lg text-base font-medium text-indigo-600 hover:bg-indigo-50 transition-colors text-center"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={closeMobileMenu}
+                    className="block px-4 py-3 rounded-lg text-base font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors text-center"
+                  >
+                    Sign up
+                  </Link>
                 </div>
               )}
             </div>
-            <CartNav className="md:p-0" showLabel={false} onNavigate={closeMenu} />
-            <Link
-              to="/"
-              className="hidden md:flex items-center gap-2 text-base font-semibold text-gray-900 hover:text-indigo-600 transition-colors"
-              aria-label="Go to homepage"
-            >
-              <span>Anpurna Vision</span>
-            </Link>
           </div>
         </div>
-      </div>
-
-      <div className={`fixed inset-0 z-40 md:hidden ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`} aria-hidden={!isOpen}>
-        <div
-          className={`fixed inset-0 bg-black bg-opacity-40 transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0'}`}
-          onClick={closeMenu}
-        />
-
-        <aside className={`fixed left-0 top-0 flex h-full w-72 flex-col bg-white shadow-xl transition-transform duration-200 ${isOpen ? 'translate-x-0' : '-translate-x-full'}`} aria-label="Mobile navigation drawer">
-          <div className="p-4 border-b flex items-center justify-between">
-            <div>
-              <Link to="/" onClick={closeMenu} className="text-lg font-semibold text-gray-900">
-                Anpurna Vision
-              </Link>
-              {user && (
-                <div className="text-xs text-gray-500 mt-1">Signed in as <span className="font-medium">{user.name || user.email}</span></div>
-              )}
-            </div>
-            <button
-              onClick={closeMenu}
-              className="p-2 rounded-md text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              aria-label="Close navigation menu"
-            >
-              <X size={18} />
-            </button>
-          </div>
-
-          <div className="p-4 border-b">
-            <form onSubmit={handleSearch} className="flex items-center gap-2" role="search" aria-label="Search products">
-              <div className="relative flex-1">
-                <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-                <input
-                  id="mobile-search"
-                  type="search"
-                  placeholder="Search products..."
-                  className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <button type="submit" className="px-3 py-2 rounded-md bg-indigo-600 text-white text-sm font-semibold">Search</button>
-            </form>
-          </div>
-
-          <nav className="flex-1 overflow-y-auto">
-            <NavSection title={mainSectionTitle} links={mainLinks} onNavigate={closeMenu} />
-            {!isAdmin && user && (
-              <NavSection title="Your account" links={accountMenuLinks} onNavigate={closeMenu} />
-            )}
-          </nav>
-
-          <div className="p-4 border-t space-y-2">
-            {user ? (
-              <>
-                <Link
-                  to="/account"
-                  className="block w-full text-center px-4 py-2 rounded-md bg-gray-100 text-sm font-medium text-gray-700 hover:bg-gray-200"
-                  onClick={closeMenu}
-                >
-                  Account overview
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-red-500 text-white text-sm font-semibold"
-                >
-                  <LogOut size={16} />
-                  Logout
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" onClick={closeMenu} className="block w-full text-center px-4 py-2 rounded-md bg-indigo-600 text-white text-sm font-semibold">Login</Link>
-                <Link to="/register" onClick={closeMenu} className="block w-full text-center px-4 py-2 rounded-md border border-indigo-600 text-indigo-600 text-sm font-semibold">Create account</Link>
-              </>
-            )}
-          </div>
-        </aside>
-      </div>
-    </header>
+      </nav>
+    </>
   )
 }
 
-function CartNav({ className = '', showLabel = true, onNavigate }) {
+// Cart Button Component
+function CartButton() {
   const { cart } = useCart()
-  const totalQty = (cart && cart.items) ? cart.items.reduce((sum, item) => sum + (item.qty || item.quantity || 0), 0) : 0
+  const totalQty = (cart && cart.items) 
+    ? cart.items.reduce((sum, item) => sum + (item.qty || item.quantity || 0), 0) 
+    : 0
 
   return (
     <Link
       to="/cart"
-      onClick={() => { if (typeof onNavigate === 'function') onNavigate() }}
-      className={`relative flex items-center gap-2 p-2 rounded-md text-gray-700 hover:text-indigo-600 transition-colors ${className}`.trim()}
-      aria-label="View cart"
+      className="relative p-2 text-gray-700 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-50"
     >
-      <div className="relative">
-        <ShoppingCart size={20} />
-        {totalQty > 0 && (
-          <span className="absolute -top-2 -right-2 bg-red-600 text-white text-xs min-w-[20px] h-5 rounded-full flex items-center justify-center px-1 font-medium shadow-sm">
-            {totalQty > 99 ? '99+' : totalQty}
-          </span>
-        )}
-      </div>
-      {showLabel && <span className="hidden md:inline text-sm font-medium">Cart</span>}
-    </Link>
-  )
-}
-
-function ProfileMenu({ user, onLogout, links = [] }) {
-  const [open, setOpen] = useState(false)
-  const containerRef = useRef(null)
-
-  useEffect(() => {
-    const handleClick = (event) => {
-      if (!containerRef.current) return
-      if (!containerRef.current.contains(event.target)) {
-        setOpen(false)
-      }
-    }
-
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
-
-  const displayName = user?.name || user?.full_name || user?.username || user?.email || 'Account'
-  const initials = displayName ? displayName.charAt(0).toUpperCase() : 'A'
-
-  const handleNavigate = () => setOpen(false)
-
-  return (
-    <div ref={containerRef} className="relative">
-      <button
-        onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-        aria-haspopup="menu"
-        aria-expanded={open}
-      >
-        <div className="w-9 h-9 bg-indigo-600 text-white rounded-full flex items-center justify-center font-semibold text-sm">
-          {initials}
-        </div>
-        <span className="hidden lg:inline text-sm text-gray-700 font-medium">{displayName}</span>
-      </button>
-
-      {open && (
-        <div className="absolute right-0 mt-2 w-60 rounded-xl border border-gray-200 bg-white shadow-lg z-50 py-2">
-          <div className="px-4 pb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Your account</div>
-          <div className="py-1">
-            {links.map((link) => {
-              const Icon = link.icon
-              return (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
-                  onClick={handleNavigate}
-                >
-                  {Icon && <Icon size={16} className="text-gray-400" aria-hidden="true" />}
-                  <span>{link.label}</span>
-                </Link>
-              )
-            })}
-          </div>
-          <div className="border-t my-1" />
-          <button
-            onClick={() => { setOpen(false); if (typeof onLogout === 'function') onLogout() }}
-            className="flex w-full items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
-          >
-            <LogOut size={16} />
-            <span>Logout</span>
-          </button>
-        </div>
+      <ShoppingCart className="w-6 h-6" />
+      {totalQty > 0 && (
+        <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center">
+          {totalQty > 9 ? '9+' : totalQty}
+        </span>
       )}
-    </div>
-  )
-}
-
-function NavSection({ title, links = [], onNavigate }) {
-  if (!links.length) return null
-
-  return (
-    <div className="px-4 py-3 border-b last:border-b-0">
-      <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{title}</div>
-      <div className="space-y-1">
-        {links.map((link) => {
-          const Icon = link.icon
-          return (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={({ isActive }) => `flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${isActive ? 'bg-indigo-50 text-indigo-600' : 'text-gray-700 hover:bg-gray-100'}`}
-              onClick={() => { if (typeof onNavigate === 'function') onNavigate() }}
-            >
-              {Icon && <Icon size={16} className="text-gray-400" aria-hidden="true" />}
-              <span>{link.label}</span>
-            </NavLink>
-          )
-        })}
-      </div>
-    </div>
+    </Link>
   )
 }
