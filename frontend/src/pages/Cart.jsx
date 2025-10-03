@@ -6,8 +6,103 @@ import { useState, useEffect, useRef } from 'react'
 import { Trash2, Plus, Minus, Truck, Shield, RotateCcw, Phone, Tag, ArrowLeft, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
 
+// Skeleton Components
+const CartItemSkeleton = () => (
+  <div className="animate-pulse bg-white rounded-lg p-6 border border-gray-200">
+    <div className="flex flex-col sm:flex-row gap-4">
+      {/* Image Skeleton */}
+      <div className="w-full sm:w-24 h-24 bg-gray-200 rounded-lg flex-shrink-0"></div>
+      
+      {/* Content Skeleton */}
+      <div className="flex-1 space-y-3">
+        <div className="h-5 bg-gray-200 rounded w-3/4"></div>
+        <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <div className="h-8 w-8 bg-gray-200 rounded"></div>
+            <div className="h-6 w-8 bg-gray-200 rounded"></div>
+            <div className="h-8 w-8 bg-gray-200 rounded"></div>
+          </div>
+          <div className="h-6 w-20 bg-gray-200 rounded"></div>
+        </div>
+      </div>
+      
+      {/* Delete Button Skeleton */}
+      <div className="h-8 w-8 bg-gray-200 rounded"></div>
+    </div>
+  </div>
+)
+
+const CartSummarySkeleton = () => (
+  <div className="animate-pulse bg-white rounded-lg p-6 border border-gray-200">
+    {/* Header */}
+    <div className="h-6 bg-gray-200 rounded w-1/2 mb-6"></div>
+    
+    {/* Coupon Section */}
+    <div className="space-y-4 mb-6">
+      <div className="h-10 bg-gray-200 rounded"></div>
+      <div className="h-9 bg-gray-200 rounded w-24"></div>
+    </div>
+    
+    {/* Totals */}
+    <div className="space-y-4 border-t border-gray-200 pt-6">
+      <div className="flex justify-between">
+        <div className="h-4 bg-gray-200 rounded w-16"></div>
+        <div className="h-4 bg-gray-200 rounded w-20"></div>
+      </div>
+      <div className="flex justify-between">
+        <div className="h-4 bg-gray-200 rounded w-20"></div>
+        <div className="h-4 bg-gray-200 rounded w-16"></div>
+      </div>
+      <div className="flex justify-between">
+        <div className="h-4 bg-gray-200 rounded w-14"></div>
+        <div className="h-4 bg-gray-200 rounded w-12"></div>
+      </div>
+      <div className="flex justify-between border-t border-gray-200 pt-4">
+        <div className="h-5 bg-gray-200 rounded w-10"></div>
+        <div className="h-5 bg-gray-200 rounded w-24"></div>
+      </div>
+    </div>
+    
+    {/* Checkout Button */}
+    <div className="h-12 bg-gray-200 rounded-lg mt-6"></div>
+  </div>
+)
+
+const CartPageSkeleton = () => (
+  <div className="min-h-screen bg-gray-50 py-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Breadcrumb Skeleton */}
+      <div className="animate-pulse mb-8">
+        <div className="h-4 bg-gray-200 rounded w-48"></div>
+      </div>
+      
+      {/* Header Skeleton */}
+      <div className="animate-pulse mb-8">
+        <div className="h-8 bg-gray-200 rounded w-64 mb-2"></div>
+        <div className="h-4 bg-gray-200 rounded w-32"></div>
+      </div>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Cart Items Skeleton */}
+        <div className="lg:col-span-2 space-y-4">
+          <CartItemSkeleton />
+          <CartItemSkeleton />
+          <CartItemSkeleton />
+        </div>
+        
+        {/* Cart Summary Skeleton */}
+        <div className="lg:col-span-1">
+          <CartSummarySkeleton />
+        </div>
+      </div>
+    </div>
+  </div>
+)
+
 export default function Cart() {
   const { cart, refresh, setCart, removeItemOptimistic } = useCart()
+  const [isInitialLoading, setIsInitialLoading] = useState(true)
   const [qtyUpdatingItems, setQtyUpdatingItems] = useState(new Set())
   const [removingItems, setRemovingItems] = useState(new Set())
   // Timers for delayed spinners to avoid brief flicker for fast requests
@@ -445,6 +540,17 @@ export default function Cart() {
     return () => { mounted = false }
   }, [cart.items, setCart])
 
+  // Handle initial loading state
+  useEffect(() => {
+    // Set initial loading to false after cart context has initialized
+    // We'll show loading for a brief moment on first render
+    const timer = setTimeout(() => {
+      setIsInitialLoading(false)
+    }, 800) // Small delay to show skeleton
+    
+    return () => clearTimeout(timer)
+  }, [])
+
   // cleanup any pending spinner timers when component unmounts
   useEffect(() => {
     return () => {
@@ -605,6 +711,11 @@ export default function Cart() {
       console.error('Failed to remove coupon', error)
       toast.error('Failed to remove coupon')
     }
+  }
+
+  // Show loading skeleton on initial load
+  if (isInitialLoading) {
+    return <CartPageSkeleton />
   }
 
   if (!cart.items || cart.items.length === 0) {
