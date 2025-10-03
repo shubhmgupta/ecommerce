@@ -24,6 +24,7 @@ import EmailVerify from './pages/EmailVerify'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
 import PhonePeMockPayment from './pages/PhonePeMockPayment'
+import SearchPage from './pages/SearchPage'
 
 import AccountInsights from './pages/AccountInsights'
 import AdminLogin from './pages/admin/AdminLogin'
@@ -132,6 +133,7 @@ function InnerApp(){
               <Route path="/" element={<Home />} />
               <Route path="/products" element={<Products />} />
               <Route path="/categories" element={<Categories />} />
+              <Route path="/search" element={<SearchPage />} />
               <Route path="/products/:id" element={<ProductDetail />} />
               <Route path="/cart" element={<ErrorBoundary><Cart /></ErrorBoundary>} />
               <Route path="/checkout" element={<RequireAuth><Checkout /></RequireAuth>} />

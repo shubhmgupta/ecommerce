@@ -51,6 +51,7 @@ export default function Navbar() {
     if (trimmed) {
       navigate(`/search?search=${encodeURIComponent(trimmed)}`)
       setIsMobileMenuOpen(false)
+      setSearch('') // Clear search input after search
     }
   }
 
@@ -104,9 +105,9 @@ export default function Navbar() {
               </div>
             </div>
 
-            {/* Search Bar */}
-            <div className="flex-1 max-w-md mx-4">
-              <form onSubmit={handleSearch} className="relative">
+            {/* Search Bar - Desktop Only */}
+            <div className="hidden md:flex flex-1 max-w-md mx-4">
+              <form onSubmit={handleSearch} className="relative w-full">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="search"
@@ -118,8 +119,16 @@ export default function Navbar() {
               </form>
             </div>
 
-            {/* Right Side - Cart, User Menu, Mobile Menu Button */}
+            {/* Right Side - Search Icon (Mobile), Cart, User Menu, Mobile Menu Button */}
             <div className="flex items-center space-x-4">
+              {/* Search Icon - Mobile Only */}
+              <button
+                onClick={() => setIsMobileMenuOpen(true)}
+                className="md:hidden p-2 text-gray-700 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-50"
+              >
+                <Search className="w-6 h-6" />
+              </button>
+
               {/* Cart */}
               <CartButton />
 
@@ -224,16 +233,26 @@ export default function Navbar() {
             </div>
 
             {/* Search in mobile menu */}
-            <div className="p-4 border-b border-gray-100">
-              <form onSubmit={handleSearch} className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                <input
-                  type="search"
-                  placeholder="Search products..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                />
+            <div className="p-4 border-b border-gray-100 bg-gray-50">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Search Products & Categories</h3>
+              <form onSubmit={handleSearch} className="space-y-3">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <input
+                    type="search"
+                    placeholder="Search for products, categories..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="w-full bg-indigo-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center justify-center space-x-2"
+                >
+                  <Search className="w-4 h-4" />
+                  <span>Search</span>
+                </button>
               </form>
             </div>
 
