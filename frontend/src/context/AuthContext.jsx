@@ -25,23 +25,47 @@ export function AuthProvider({children}){
     try{
       const api = await import('../api')
       const res = await api.login(credentials)
+      
+      // Check if email verification is required
+      if (res && res.email_verification_required) {
+        return { 
+          success: false, 
+          message: res.message || 'Email verification required',
+          email_verification_required: true 
+        }
+      }
+      
       // expecting res { user, token }
       if (res && res.user && res.token){
         loginSuccess(res.user, res.token)
-        return { success: true }
+        return { success: true, message: res.message }
       }
-      return { success: false, message: 'Invalid response from server' }
+      return { success: false, message: res.message || 'Invalid response from server' }
     }catch(e){
       // try to extract message(s)
       if (e && e.data){
+        if (e.data.email_verification_required) {
+          return { 
+            success: false, 
+            message: e.data.message || 'Email verification required',
+            email_verification_required: true 
+          }
+        }
         if (e.data.errors) return { success: false, message: Object.values(e.data.errors).flat().join(' ') }
         if (e.data.message) return { success: false, message: e.data.message }
       }
-      return { success: false, message: 'Login failed' }
+      return { success: false, message: e.message || 'Login failed' }
     }
   }
 
-  function logout(){
+  async function logout(){
+    try {
+      const api = await import('../api')
+      await api.logout()
+    } catch (e) {
+      console.error('Logout API call failed:', e)
+    }
+    
     setUser(null)
     setToken(null)
     try {

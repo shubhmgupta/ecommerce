@@ -337,8 +337,18 @@ export const removeCoupon = async (cartId) => {
   return { message: 'ok' }
 }
 
+// Auth API endpoints
 export const login = (payload) => request('/login', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 export const register = (payload) => request('/register', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+export const logout = () => request('/logout', { method: 'POST' })
+
+// Email verification API endpoints
+export const resendVerificationEmail = (payload) => request('/email/verification-notification', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+export const verifyEmail = (id, hash) => request(`/email/verify/${id}/${hash}`, { method: 'GET' })
+
+// Password reset API endpoints
+export const forgotPassword = (payload) => request('/forgot-password', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+export const resetPassword = (payload) => request('/reset-password', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) })
 
 // User profile API endpoints
 export const getUserProfile = () => {

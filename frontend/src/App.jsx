@@ -19,6 +19,11 @@ import AccountAddresses from './pages/AccountAddresses'
 import Payments from './pages/Payments'
 import PaymentSuccess from './pages/PaymentSuccess'
 import PaymentFailed from './pages/PaymentFailed'
+import EmailVerification from './pages/EmailVerification'
+import EmailVerify from './pages/EmailVerify'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
+import PhonePeMockPayment from './pages/PhonePeMockPayment'
 
 import AccountInsights from './pages/AccountInsights'
 import AdminLogin from './pages/admin/AdminLogin'
@@ -60,7 +65,7 @@ function InnerApp(){
   const location = useLocation()
   const path = location.pathname || ''
   const isAdmin = path.startsWith('/admin')
-  const isAuthPage = path === '/login' || path === '/admin/login'
+  const isAuthPage = path === '/login' || path === '/admin/login' || path === '/register' || path === '/forgot-password' || path === '/reset-password' || path === '/email-verification' || path.startsWith('/email/verify') || path.startsWith('/payment/phonepe/mock')
 
   function RequireAuth({ children }){
     const { user } = useAuth()
@@ -110,6 +115,12 @@ function InnerApp(){
         <div className="w-full">
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/email-verification" element={<EmailVerification />} />
+            <Route path="/email/verify/:id/:hash" element={<EmailVerify />} />
+            <Route path="/payment/phonepe/mock/:transactionId" element={<PhonePeMockPayment />} />
             <Route path="/admin/login" element={<AdminLogin />} />
           </Routes>
         </div>
@@ -137,8 +148,7 @@ function InnerApp(){
               <Route path="/account/insights" element={<RequireAuth><AccountInsights /></RequireAuth>} />
               <Route path="/payment/success" element={<PaymentSuccess />} />
               <Route path="/payment/failed" element={<PaymentFailed />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
+              <Route path="/payment/phonepe/mock/:transactionId" element={<PhonePeMockPayment />} />
             </Routes>
           </main>
           <Footer />
