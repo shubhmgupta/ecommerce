@@ -10,34 +10,32 @@ class PaymentOption extends Model
     use HasFactory;
 
     protected $fillable = [
-        'key',
-        'name',
-        'type',
+        'gateway',
+        'method_type',
+        'display_name',
         'description',
         'icon',
         'is_enabled',
         'sort_order',
         'gateway_config',
-        'supported_methods',
         'min_amount',
         'max_amount',
-        'supported_currencies',
+        'fees_fixed',
+        'fees_percentage',
         'supports_refund',
         'supports_partial_refund',
-        'display_config',
-        'instructions'
+        'currency'
     ];
 
     protected $casts = [
         'is_enabled' => 'boolean',
         'gateway_config' => 'array',
-        'supported_methods' => 'array',
-        'supported_currencies' => 'array',
         'supports_refund' => 'boolean',
         'supports_partial_refund' => 'boolean',
-        'display_config' => 'array',
         'min_amount' => 'decimal:2',
-        'max_amount' => 'decimal:2'
+        'max_amount' => 'decimal:2',
+        'fees_fixed' => 'decimal:2',
+        'fees_percentage' => 'decimal:2'
     ];
 
     protected $hidden = [

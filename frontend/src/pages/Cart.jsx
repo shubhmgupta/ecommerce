@@ -540,15 +540,20 @@ export default function Cart() {
     return () => { mounted = false }
   }, [cart.items, setCart])
 
-  // Handle initial loading state
+  // Handle initial loading state - stop loading when cart items array is ready
   useEffect(() => {
-    // Set initial loading to false after cart context has initialized
-    // We'll show loading for a brief moment on first render
-    const timer = setTimeout(() => {
+    if (cart && Array.isArray(cart.items)) {
+      // Cart is properly loaded with items array (even if empty)
       setIsInitialLoading(false)
-    }, 800) // Small delay to show skeleton
-    
-    return () => clearTimeout(timer)
+    }
+  }, [cart])
+
+  // Fallback: stop loading after reasonable time to prevent infinite skeleton
+  useEffect(() => {
+    const fallbackTimer = setTimeout(() => {
+      setIsInitialLoading(false)
+    }, 2000) // 2 seconds max loading time
+    return () => clearTimeout(fallbackTimer)
   }, [])
 
   // cleanup any pending spinner timers when component unmounts
@@ -713,12 +718,30 @@ export default function Cart() {
     }
   }
 
-  // Show loading skeleton on initial load
-  if (isInitialLoading) {
+  // Debug cart state - check what we're actually getting
+  console.log('Cart debug:', { 
+    cart, 
+    isInitialLoading, 
+    cartItems: cart?.items, 
+    itemsLength: cart?.items?.length,
+    cartKeys: cart ? Object.keys(cart) : 'no cart',
+    itemsArray: Array.isArray(cart?.items),
+    itemsUndefined: typeof cart?.items === 'undefined',
+    itemsEmpty: cart?.items?.length === 0
+  })
+
+  // Simple logic: loading vs loaded
+  const isCartLoading = isInitialLoading || !cart || !Array.isArray(cart.items)
+  const hasItems = cart && Array.isArray(cart.items) && cart.items.length > 0
+
+  // Show loading skeleton if still loading OR if cart items is not properly loaded
+  if (isCartLoading) {
     return <CartPageSkeleton />
   }
 
-  if (!cart.items || cart.items.length === 0) {
+  // If we have items, continue to render them below
+  // Only show empty state if cart is definitely loaded and has zero items
+  if (!hasItems && cart && Array.isArray(cart.items) && cart.items.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50 py-8">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">

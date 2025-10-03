@@ -24,9 +24,9 @@ class CheckoutController extends Controller
         if (!$cart || $cart->items->isEmpty()) return response()->json(['message'=>'Cart empty'],400);
 
         $data = $request->validate([
-            'shipping_address_id' => 'required|integer|exists:addresses,address_id',
-            'billing_address_id' => 'nullable|integer|exists:addresses,address_id',
-            'payment_method' => 'required|in:gateway,cod,wallet',
+            'shipping_address_id' => 'required|integer|exists:addresses,id',
+            'billing_address_id' => 'nullable|integer|exists:addresses,id',
+            'payment_method' => 'required|in:gateway,cod,wallet,phonepe,razorpay,cash_on_delivery,phone_pe,card,upi',
             'coupon_code' => 'nullable|string'
         ]);
 
@@ -80,6 +80,11 @@ class CheckoutController extends Controller
 
             $grand = $subtotal + $shipping + $tax - $discount;
 
+            // Determine order and payment status based on payment method
+            $isCoD = in_array($data['payment_method'], ['cod', 'cash_on_delivery']);
+            $orderStatus = $isCoD ? 'confirmed' : 'pending';
+            $paymentStatus = $isCoD ? 'pending' : 'pending'; // CoD payment is pending until delivery
+
             $order = Order::create([
                 'user_id'=>$user->id,
                 'order_number'=>Str::upper(Str::random(10)),
@@ -91,8 +96,8 @@ class CheckoutController extends Controller
                 'grand_total'=>$grand,
                 'currency'=>'INR',
                 'payment_method'=>$data['payment_method'],
-                'payment_status'=>'pending',
-                'order_status'=>'pending',
+                'payment_status'=>$paymentStatus,
+                'order_status'=>$orderStatus,
                 'shipping_address_id'=>$data['shipping_address_id'],
                 'billing_address_id'=>$data['billing_address_id'] ?? $data['shipping_address_id'],
             ]);
@@ -146,14 +151,15 @@ class CheckoutController extends Controller
             }
 
             // Create a payment stub
+            $paymentGatewayStatus = $isCoD ? 'pending' : 'initiated';
             $payment = Payment::create([
                 'order_id'=>$order->order_id,
                 'user_id'=>$user->id,
-                'payment_gateway'=>null,
+                'payment_gateway'=>$isCoD ? 'cod' : null,
                 'gateway_payment_id'=>null,
                 'amount'=>$order->grand_total,
                 'currency'=>'INR',
-                'status'=>'initiated',
+                'status'=>$paymentGatewayStatus,
                 'is_captured'=>false,
             ]);
 

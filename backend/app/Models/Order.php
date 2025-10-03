@@ -33,11 +33,11 @@ class Order extends Model
     
     public function shippingAddress()
     {
-        return $this->belongsTo(Address::class, 'shipping_address_id', 'address_id');
+        return $this->belongsTo(Address::class, 'shipping_address_id', 'id');
     }
     
     public function billingAddress()
     {
-        return $this->belongsTo(Address::class, 'billing_address_id', 'address_id');
+        return $this->belongsTo(Address::class, 'billing_address_id', 'id');
     }
 }

@@ -27,6 +27,8 @@ export default function Checkout(){
   })
   const [errors, setErrors] = useState({})
   const [paymentMethod, setPaymentMethod] = useState('cod')
+  const [paymentOptions, setPaymentOptions] = useState([])
+  const [loadingPaymentOptions, setLoadingPaymentOptions] = useState(true)
   const [agree, setAgree] = useState(true)
   const [appliedCoupon, setAppliedCoupon] = useState(null)
 
@@ -39,7 +41,7 @@ export default function Checkout(){
     return (num > 0 && num < 1) ? num * 100 : num
   }
 
-  const { subtotal, tax, total } = useMemo(() => {
+  const { subtotal, tax, shipping, total } = useMemo(() => {
     const t = (cart.items || []).reduce((acc, i) => {
       const qty = Number(i.qty || 0)
       const price = Number(i.price_at_add || 0)
@@ -54,7 +56,7 @@ export default function Checkout(){
     }, { subtotal: 0, tax: 0, total: 0 })
     const shipping = t.subtotal > 500 ? 0 : 50
     const grand = t.subtotal - (appliedCoupon?.discount_amount || 0) + shipping + t.tax
-    return { subtotal: t.subtotal, tax: t.tax, total: grand }
+    return { subtotal: t.subtotal, tax: t.tax, shipping, total: grand }
   }, [cart.items, appliedCoupon])
 
   // Small helper: resolve image url (prefix API base if relative)
@@ -214,9 +216,76 @@ export default function Checkout(){
     }
   },[selectedAddressId, addresses])
 
+  // Load payment options from admin configuration
+  useEffect(() => {
+    let mounted = true
+    const loadPaymentOptions = async () => {
+      try {
+        setLoadingPaymentOptions(true)
+        console.log('Loading payment options for total:', total)
+        const options = await api.getPaymentOptions(total)
+        console.log('Payment options received:', options)
+        
+        if (mounted) {
+          const optionsArray = options.data || options || []
+          console.log('Processing options array:', optionsArray)
+          setPaymentOptions(optionsArray)
+          
+          // Set default payment method to first available option
+          if (optionsArray.length > 0) {
+            const firstOption = optionsArray[0]
+            const defaultMethod = firstOption.code || firstOption.gateway || firstOption.method_type || firstOption.id || 'cod'
+            console.log('Setting default payment method:', defaultMethod)
+            setPaymentMethod(defaultMethod)
+          } else {
+            console.log('No payment options available, setting COD as default')
+            setPaymentMethod('cod')
+          }
+        }
+      } catch (error) {
+        console.error('Failed to load payment options:', error)
+        // Fallback to COD if API fails
+        if (mounted) {
+          console.log('Falling back to COD option')
+          setPaymentOptions([{ 
+            id: 'cod', 
+            gateway: 'cod', 
+            method_type: 'cod',
+            display_name: 'Cash on Delivery', 
+            description: 'Pay when you receive your order',
+            is_enabled: true 
+          }])
+          setPaymentMethod('cod')
+        }
+      } finally {
+        if (mounted) setLoadingPaymentOptions(false)
+      }
+    }
+    
+    loadPaymentOptions()
+    return () => { mounted = false }
+  }, [total])
+
   const placeOrder = async () => {
     if (!agree) return toast.error('Please agree to terms')
-    if (!address.name || !address.line1 || !address.city || !address.postcode) return toast.error('Please fill required address fields')
+    
+    // Check if payment options are available
+    if (!loadingPaymentOptions && paymentOptions.length === 0) {
+      return toast.error('No payment options available. Please contact support.')
+    }
+    
+    // Check if a payment method is selected
+    if (!paymentMethod) {
+      return toast.error('Please select a payment method')
+    }
+    
+    // Only validate manual address fields if no saved address is selected
+    if (!selectedAddressId) {
+      if (!address.name || !address.line1 || !address.city || !address.postcode) {
+        return toast.error('Please fill required address fields')
+      }
+    }
+    
     // Prevent placing order when an applied coupon is not yet valid according to the normalized data
     if (appliedCoupon && appliedCoupon.is_valid_now === false) {
       const startsAt = appliedCoupon.valid_from_iso ? new Date(appliedCoupon.valid_from_iso).toLocaleString() : (appliedCoupon.valid_from || 'unknown')
@@ -338,57 +407,106 @@ export default function Checkout(){
                   </select>
                 </div>
               ) : null}
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Full name</label>
-                <input value={address.name} onChange={e => { handleChange('name', e.target.value); setErrors(err => ({ ...err, recipient_name: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-                {errors && errors.recipient_name ? <div className="text-xs text-red-600 mt-1">{errors.recipient_name.join(' ')}</div> : null}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Phone</label>
-                <input value={address.phone} onChange={e => { handleChange('phone', e.target.value); setErrors(err => ({ ...err, phone: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-                {errors && errors.phone ? <div className="text-xs text-red-600 mt-1">{errors.phone.join(' ')}</div> : null}
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700">Address line 1</label>
-                <input value={address.line1} onChange={e => { handleChange('line1', e.target.value); setErrors(err => ({ ...err, address_line1: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-                {errors && errors.address_line1 ? <div className="text-xs text-red-600 mt-1">{errors.address_line1.join(' ')}</div> : null}
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-gray-700">Address line 2</label>
-                <input value={address.line2} onChange={e => handleChange('line2', e.target.value)} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">City</label>
-                <input value={address.city} onChange={e => { handleChange('city', e.target.value); setErrors(err => ({ ...err, city: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-                {errors && errors.city ? <div className="text-xs text-red-600 mt-1">{errors.city.join(' ')}</div> : null}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">State</label>
-                <input value={address.state} onChange={e => { handleChange('state', e.target.value); setErrors(err => ({ ...err, state: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-                {errors && errors.state ? <div className="text-xs text-red-600 mt-1">{errors.state.join(' ')}</div> : null}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Postcode</label>
-                <input value={address.postcode} onChange={e => { handleChange('postcode', e.target.value); setErrors(err => ({ ...err, postal_code: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-                {errors && errors.postal_code ? <div className="text-xs text-red-600 mt-1">{errors.postal_code.join(' ')}</div> : null}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Country</label>
-                <input value={address.country} onChange={e => handleChange('country', e.target.value)} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
-              </div>
+              
+              {/* Show address form only when no saved address is selected OR when "Use new address" is selected */}
+              {!selectedAddressId && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Full name</label>
+                    <input value={address.name} onChange={e => { handleChange('name', e.target.value); setErrors(err => ({ ...err, recipient_name: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                    {errors && errors.recipient_name ? <div className="text-xs text-red-600 mt-1">{errors.recipient_name.join(' ')}</div> : null}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Phone</label>
+                    <input value={address.phone} onChange={e => { handleChange('phone', e.target.value); setErrors(err => ({ ...err, phone: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                    {errors && errors.phone ? <div className="text-xs text-red-600 mt-1">{errors.phone.join(' ')}</div> : null}
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700">Address line 1</label>
+                    <input value={address.line1} onChange={e => { handleChange('line1', e.target.value); setErrors(err => ({ ...err, address_line1: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                    {errors && errors.address_line1 ? <div className="text-xs text-red-600 mt-1">{errors.address_line1.join(' ')}</div> : null}
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-sm font-medium text-gray-700">Address line 2</label>
+                    <input value={address.line2} onChange={e => handleChange('line2', e.target.value)} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">City</label>
+                    <input value={address.city} onChange={e => { handleChange('city', e.target.value); setErrors(err => ({ ...err, city: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                    {errors && errors.city ? <div className="text-xs text-red-600 mt-1">{errors.city.join(' ')}</div> : null}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">State</label>
+                    <input value={address.state} onChange={e => { handleChange('state', e.target.value); setErrors(err => ({ ...err, state: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                    {errors && errors.state ? <div className="text-xs text-red-600 mt-1">{errors.state.join(' ')}</div> : null}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Postcode</label>
+                    <input value={address.postcode} onChange={e => { handleChange('postcode', e.target.value); setErrors(err => ({ ...err, postal_code: undefined })) }} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                    {errors && errors.postal_code ? <div className="text-xs text-red-600 mt-1">{errors.postal_code.join(' ')}</div> : null}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Country</label>
+                    <input value={address.country} onChange={e => handleChange('country', e.target.value)} className="mt-1 block w-full rounded-md border-gray-200 shadow-sm" />
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="mt-6">
               <h3 className="text-lg font-medium mb-2">Payment method</h3>
-              <div className="space-y-2">
-                <label className="flex items-center gap-3">
-                  <input type="radio" name="pm" checked={paymentMethod==='cod'} onChange={()=>setPaymentMethod('cod')} />
-                  <span>Cash on Delivery</span>
-                </label>
-                <label className="flex items-center gap-3">
-                  <input type="radio" name="pm" checked={paymentMethod==='card'} onChange={()=>setPaymentMethod('card')} />
-                  <span>Card / UPI (placeholder)</span>
-                </label>
+              <div className="space-y-3">
+                {loadingPaymentOptions ? (
+                  <div className="flex items-center gap-3 text-gray-500">
+                    <Loader size={16} className="animate-spin" />
+                    <span>Loading payment options...</span>
+                  </div>
+                ) : paymentOptions.length > 0 ? (
+                  paymentOptions
+                    .filter(option => option.is_enabled !== false) // Show all enabled options
+                    .map((option) => {
+                      const optionId = option.code || option.gateway || option.method_type || option.id
+                      const optionName = option.name || option.display_name || option.title || option.label
+                      const optionDesc = option.description || option.subtitle
+                      
+                      return (
+                        <label key={option.id} className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                          <input 
+                            type="radio" 
+                            name="pm" 
+                            value={optionId}
+                            checked={paymentMethod === optionId} 
+                            onChange={() => setPaymentMethod(optionId)}
+                          />
+                          <div className="flex-1">
+                            <div className="font-medium text-gray-900">{optionName}</div>
+                            {optionDesc && (
+                              <div className="text-sm text-gray-600 mt-1">{optionDesc}</div>
+                            )}
+                          </div>
+                        </label>
+                      )
+                    })
+                ) : (
+                  <div className="space-y-3">
+                    <label className="flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer">
+                      <input 
+                        type="radio" 
+                        name="pm" 
+                        value="cod"
+                        checked={paymentMethod === 'cod'} 
+                        onChange={() => setPaymentMethod('cod')}
+                      />
+                      <div className="flex-1">
+                        <div className="font-medium text-gray-900">Cash on Delivery</div>
+                        <div className="text-sm text-gray-600 mt-1">Pay when you receive your order</div>
+                      </div>
+                    </label>
+                    <div className="text-sm text-amber-600 bg-amber-50 p-3 rounded-lg border border-amber-200">
+                      <strong>Note:</strong> Other payment options are being configured. COD is available for now.
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -399,9 +517,17 @@ export default function Checkout(){
 
             <div className="mt-6 flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <button onClick={placeOrder} disabled={loading} className={`flex items-center gap-3 px-6 py-3 rounded-md font-semibold text-white ${loading ? 'bg-gray-400' : 'bg-orange-600 hover:bg-orange-700'}`}>
+                <button 
+                  onClick={placeOrder} 
+                  disabled={loading || loadingPaymentOptions || (!loadingPaymentOptions && paymentOptions.length === 0)} 
+                  className={`flex items-center gap-3 px-6 py-3 rounded-md font-semibold text-white ${
+                    loading || loadingPaymentOptions || (!loadingPaymentOptions && paymentOptions.length === 0) 
+                      ? 'bg-gray-400 cursor-not-allowed' 
+                      : 'bg-orange-600 hover:bg-orange-700'
+                  }`}
+                >
                 {loading ? <Loader size={16} className="animate-spin" /> : null}
-                Place Order
+                {loadingPaymentOptions ? 'Loading...' : 'Place Order'}
                 </button>
                 {networkError ? (
                   <button onClick={placeOrder} className="px-4 py-2 rounded-md border text-sm">Retry</button>
