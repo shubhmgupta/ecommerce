@@ -736,9 +736,10 @@ const CategoryDetail = () => {
                 {activeFiltersCount > 0 && (
                   <button
                     onClick={clearAllFilters}
-                    className="text-sm text-orange-600 hover:text-orange-700 font-medium"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors text-sm font-medium shadow-sm"
                   >
-                    Clear all ({activeFiltersCount})
+                    <X size={14} />
+                    <span>Clear all ({activeFiltersCount})</span>
                   </button>
                 )}
               </div>
@@ -766,7 +767,19 @@ const CategoryDetail = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50" onClick={() => setShowMobileFilters(false)} />
                 <div className="fixed left-0 right-0 bottom-0 w-full max-w-full bg-white shadow-2xl rounded-t-2xl animate-slide-up" style={{ minHeight: '60vh', maxHeight: '85vh', overflow: 'hidden' }}>
                   <div className="flex items-center justify-between p-4 border-b border-gray-100 rounded-t-2xl">
-                    <h3 className="text-lg font-semibold text-gray-900">Filters</h3>
+                    <div className="flex items-center gap-3">
+                      <Filter size={20} className="text-orange-600" />
+                      <h3 className="text-lg font-semibold text-gray-900">Filters</h3>
+                      {activeFiltersCount > 0 && (
+                        <button
+                          onClick={clearAllFilters}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors text-sm font-medium"
+                        >
+                          <X size={12} />
+                          <span>Clear</span>
+                        </button>
+                      )}
+                    </div>
                     <button
                       onClick={() => setShowMobileFilters(false)}
                       className="p-2 text-gray-400 hover:text-gray-600"
@@ -877,9 +890,10 @@ const CategoryDetail = () => {
                 {activeFiltersCount > 0 && (
                   <button
                     onClick={clearAllFilters}
-                    className="text-orange-600 hover:text-orange-700 font-medium"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors text-sm font-medium shadow-sm"
                   >
-                    Clear all filters
+                    <X size={14} />
+                    <span>Clear all filters</span>
                   </button>
                 )}
               </div>
