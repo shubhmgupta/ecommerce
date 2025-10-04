@@ -162,6 +162,17 @@ export const getCategories = async (opts = {}) => {
   return res
 }
 
+export const getAttributes = async (opts = {}) => {
+  const cacheKey = 'attributes'
+  if (!opts.force) {
+    const cached = cacheGet(cacheKey)
+    if (cached) return cached
+  }
+  const res = await request('/attributes')
+  cacheSet(cacheKey, res, opts.ttl || 300) // Cache for 5 minutes since attributes change rarely
+  return res
+}
+
 export const productDetail = (id) => request(`/products/${id}`)
 
 export const getCart = () => request('/cart')

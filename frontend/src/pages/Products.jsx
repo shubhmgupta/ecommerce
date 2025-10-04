@@ -92,6 +92,7 @@ const FilterProvider = ({ children }) => {
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || '');
   const [selectedDiscount, setSelectedDiscount] = useState(searchParams.get('discount') || '');
+  const [selectedStock, setSelectedStock] = useState(searchParams.get('stock') || '');
   const [priceRange, setPriceRange] = useState({
     min: searchParams.get('min_price') || '',
     max: searchParams.get('max_price') || ''
@@ -106,11 +107,13 @@ const FilterProvider = ({ children }) => {
     setSelectedCategory,
     selectedDiscount,
     setSelectedDiscount,
+    selectedStock,
+    setSelectedStock,
     priceRange,
     setPriceRange,
     sortBy,
     setSortBy
-  }), [searchQuery, selectedCategory, selectedDiscount, priceRange, sortBy]);
+  }), [searchQuery, selectedCategory, selectedDiscount, selectedStock, priceRange, sortBy]);
 
   return (
     <FilterContext.Provider value={contextValue}>
@@ -163,6 +166,18 @@ const ProductGridWithDynamicLayout = ({ products, productsLoading }) => {
     }
     return count;
   }, 0);
+  
+  // Get detailed variant filtering statistics
+  const variantStats = hasVariants 
+    ? products.reduce((stats, product) => {
+        if (product.variants_filtered) {
+          stats.totalProducts += 1;
+          stats.totalFilteredVariants += product.variants?.length || 0;
+          stats.originalVariantCount += product.total_variants || 0;
+        }
+        return stats;
+      }, { totalProducts: 0, totalFilteredVariants: 0, originalVariantCount: 0 })
+    : null;
 
   // Dynamic grid classes based on content type
   const getGridClasses = () => {
@@ -177,12 +192,15 @@ const ProductGridWithDynamicLayout = ({ products, productsLoading }) => {
 
   return (
     <>
-      {hasVariants && (
+      {hasVariants && variantStats && (
         <div className="mb-4 text-sm text-gray-600 bg-blue-50 border border-blue-200 rounded-lg p-3">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
             <span>
-              Showing <span className="font-semibold text-blue-700">{variantCount} product variants</span> based on your price filter
+              Showing <span className="font-semibold text-blue-700">{variantStats.totalFilteredVariants} variants</span> from <span className="font-semibold">{variantStats.totalProducts} product{variantStats.totalProducts !== 1 ? 's' : ''}</span>
+              {variantStats.originalVariantCount > variantStats.totalFilteredVariants && (
+                <span className="text-gray-500"> (filtered from {variantStats.originalVariantCount} total variants)</span>
+              )}
             </span>
           </div>
         </div>
@@ -399,8 +417,9 @@ const ProductsDataManager = React.memo(({ children }) => {
           page: page.toString(),
           limit: '12',
           ...(debouncedSearchQuery && { search: debouncedSearchQuery }),
-          ...(filters?.selectedCategory && { category: filters.selectedCategory }),
+          ...(filters?.selectedCategory && { category_id: filters.selectedCategory }),
           ...(filters?.selectedDiscount && { discount: filters.selectedDiscount }),
+          ...(filters?.selectedStock && { stock: filters.selectedStock }),
           ...(debouncedPriceRange?.min && { min_price: debouncedPriceRange.min }),
           ...(debouncedPriceRange?.max && { max_price: debouncedPriceRange.max }),
           ...(filters?.sortBy && { sort: filters.sortBy })
@@ -422,7 +441,7 @@ const ProductsDataManager = React.memo(({ children }) => {
     };
 
     fetchProducts();
-  }, [page, debouncedSearchQuery, filters?.selectedCategory, filters?.selectedDiscount, debouncedPriceRange, filters?.sortBy]);
+  }, [page, debouncedSearchQuery, filters?.selectedCategory, filters?.selectedDiscount, filters?.selectedStock, debouncedPriceRange, filters?.sortBy]);
 
   // Update URL params when filters change
   useEffect(() => {
@@ -430,13 +449,14 @@ const ProductsDataManager = React.memo(({ children }) => {
     if (debouncedSearchQuery) params.set('search', debouncedSearchQuery);
     if (filters?.selectedCategory) params.set('category', filters.selectedCategory);
     if (filters?.selectedDiscount) params.set('discount', filters.selectedDiscount);
+    if (filters?.selectedStock) params.set('stock', filters.selectedStock);
     if (debouncedPriceRange?.min) params.set('min_price', debouncedPriceRange.min);
     if (debouncedPriceRange?.max) params.set('max_price', debouncedPriceRange.max);
     if (filters?.sortBy && filters.sortBy !== 'name') params.set('sort', filters.sortBy);
     if (page > 1) params.set('page', page.toString());
     
     setSearchParams(params);
-  }, [debouncedSearchQuery, filters?.selectedCategory, filters?.selectedDiscount, debouncedPriceRange, filters?.sortBy, page, setSearchParams]);
+  }, [debouncedSearchQuery, filters?.selectedCategory, filters?.selectedDiscount, filters?.selectedStock, debouncedPriceRange, filters?.sortBy, page, setSearchParams]);
 
   // Memoized product data to prevent unnecessary re-renders
   const productData = React.useMemo(() => ({
@@ -1151,6 +1171,7 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
     filters?.searchQuery,
     filters?.selectedCategory,
     filters?.selectedDiscount && filters.selectedDiscount !== 'all',
+    filters?.selectedStock && filters.selectedStock !== 'all',
     filters?.priceRange?.min,
     filters?.priceRange?.max
   ].filter(Boolean).length > 0;
@@ -1160,6 +1181,7 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
       filters.setSearchQuery('');
       filters.setSelectedCategory('');
       filters.setSelectedDiscount('');
+      filters.setSelectedStock('');
       filters.setPriceRange({ min: '', max: '' });
       filters.setSortBy('name');
     }
@@ -1273,6 +1295,8 @@ const FilterSidebar = React.memo(({ showMobileFilters, onClose, categories, debo
             setSelectedCategory={filters.setSelectedCategory}
             selectedDiscount={filters.selectedDiscount}
             setSelectedDiscount={filters.setSelectedDiscount}
+            selectedStock={filters.selectedStock}
+            setSelectedStock={filters.setSelectedStock}
             categories={categories}
             priceRange={filters.priceRange}
             setPriceRange={filters.setPriceRange}
@@ -1317,6 +1341,7 @@ const ProductsContent = React.memo(({ showMobileFilters, onMobileFiltersToggle, 
           filters.searchQuery,
           filters.selectedCategory,
           filters.selectedDiscount && filters.selectedDiscount !== 'all',
+          filters.selectedStock && filters.selectedStock !== 'all',
           filters.priceRange.min,
           filters.priceRange.max
         ].filter(Boolean).length;
@@ -1325,6 +1350,7 @@ const ProductsContent = React.memo(({ showMobileFilters, onMobileFiltersToggle, 
           filters.setSearchQuery('');
           filters.setSelectedCategory('');
           filters.setSelectedDiscount('');
+          filters.setSelectedStock('');
           filters.setPriceRange({ min: '', max: '' });
           filters.setSortBy('name');
           setPage(1);
@@ -1379,6 +1405,8 @@ const FilterContent = React.memo(({
   setSelectedCategory,
   selectedDiscount,
   setSelectedDiscount,
+  selectedStock,
+  setSelectedStock,
   categories,
   priceRange,
   setPriceRange,
@@ -1434,10 +1462,24 @@ const FilterContent = React.memo(({
             className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
           >
             <option value="">All Products</option>
-            <option value="has_discount">On Sale Only</option>
-            <option value="10">10% Off or More</option>
-            <option value="25">25% Off or More</option>
-            <option value="50">50% Off or More</option>
+            <option value="with_discount">With Discount</option>
+            <option value="without_discount">Without Discount</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Stock Filter */}
+      <div className="flex flex-col">
+        <label className="block text-sm font-medium text-gray-700 mb-3">Stock Status</label>
+        <div className="flex">
+          <select
+            value={selectedStock}
+            onChange={(e) => setSelectedStock(e.target.value)}
+            className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+          >
+            <option value="">All Products</option>
+            <option value="in_stock">In Stock Only</option>
+            <option value="out_of_stock">Out of Stock Only</option>
           </select>
         </div>
       </div>

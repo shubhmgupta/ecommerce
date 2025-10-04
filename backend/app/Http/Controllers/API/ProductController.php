@@ -42,6 +42,22 @@ class ProductController extends Controller
             });
         }
 
+        // stock filter
+        if ($request->filled('stock')) {
+            $stockFilter = $request->query('stock');
+            if ($stockFilter === 'in_stock') {
+                // Products with variants that have stock > 0
+                $q->whereHas('variants', function($vb) {
+                    $vb->where('stock', '>', 0);
+                });
+            } elseif ($stockFilter === 'out_of_stock') {
+                // Products with NO variants that have stock > 0 (all variants out of stock)
+                $q->whereDoesntHave('variants', function($vb) {
+                    $vb->where('stock', '>', 0);
+                });
+            }
+        }
+
         // attribute filters - use query param attr_{id}=value or attributes as JSON key-values
         $attributeFilters = [];
         foreach ($request->query() as $key => $val) {
@@ -60,6 +76,26 @@ class ProductController extends Controller
             }
         }
 
+        // discount filter
+        if ($request->filled('discount')) {
+            $discountFilter = $request->query('discount');
+            if ($discountFilter === 'with_discount') {
+                // Products with variants that have discounts
+                $q->whereHas('variants', function($vb) {
+                    $vb->whereNotNull('discount_type')
+                      ->whereNotNull('discount_value')
+                      ->where('discount_value', '>', 0);
+                });
+            } elseif ($discountFilter === 'without_discount') {
+                // Products with NO variants that have discounts
+                $q->whereDoesntHave('variants', function($vb) {
+                    $vb->whereNotNull('discount_type')
+                      ->whereNotNull('discount_value')
+                      ->where('discount_value', '>', 0);
+                });
+            }
+        }
+
         // sort
         $sort = $request->query('sort');
         if ($sort === 'price_asc') {
@@ -73,15 +109,25 @@ class ProductController extends Controller
         $perPage = intval($request->query('per_page', 15));
         $products = $q->paginate(max(1, min(100, $perPage)));
         
-        // If price filtering is applied, filter variants to only show those in range
-        if ($hasPriceFilter) {
-            $min = $request->query('min_price');
-            $max = $request->query('max_price');
-            
-            foreach ($products->items() as $product) {
-                if ($product->variants && count($product->variants) > 0) {
-                    // Filter variants to only include those within price range
-                    $filteredVariants = $product->variants->filter(function($variant) use ($min, $max) {
+        // Apply variant-level filtering for all applicable filters
+        $this->applyVariantFiltering($products, $request, $hasPriceFilter, $attributeFilters);
+        
+        return response()->json($products);
+    }
+    
+    private function applyVariantFiltering($products, $request, $hasPriceFilter, $attributeFilters)
+    {
+        foreach ($products->items() as $product) {
+            if ($product->variants && count($product->variants) > 0) {
+                $filteredVariants = $product->variants;
+                $variantsFiltered = false;
+                
+                // Apply price range filter to variants
+                if ($hasPriceFilter) {
+                    $min = $request->query('min_price');
+                    $max = $request->query('max_price');
+                    
+                    $filteredVariants = $filteredVariants->filter(function($variant) use ($min, $max) {
                         $variantPrice = $variant->price;
                         
                         if ($min && $variantPrice < $min) return false;
@@ -89,12 +135,73 @@ class ProductController extends Controller
                         
                         return true;
                     });
+                    $variantsFiltered = true;
+                }
+                
+                // Apply stock filter to variants
+                if ($request->filled('stock')) {
+                    $stockFilter = $request->query('stock');
                     
-                    // Update the variants relationship
-                    $product->setRelation('variants', $filteredVariants);
+                    $filteredVariants = $filteredVariants->filter(function($variant) use ($stockFilter) {
+                        if ($stockFilter === 'in_stock') {
+                            return $variant->stock > 0;
+                        } elseif ($stockFilter === 'out_of_stock') {
+                            return $variant->stock <= 0;
+                        }
+                        return true;
+                    });
+                    $variantsFiltered = true;
+                }
+                
+                // Apply attribute filters to variants
+                if (!empty($attributeFilters)) {
+                    $filteredVariants = $filteredVariants->filter(function($variant) use ($attributeFilters) {
+                        foreach ($attributeFilters as $attrId => $expectedValue) {
+                            $hasMatchingAttribute = false;
+                            
+                            if ($variant->attributes && count($variant->attributes) > 0) {
+                                foreach ($variant->attributes as $attribute) {
+                                    if ($attribute->attribute_id == $attrId && $attribute->value == $expectedValue) {
+                                        $hasMatchingAttribute = true;
+                                        break;
+                                    }
+                                }
+                            }
+                            
+                            if (!$hasMatchingAttribute) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    });
+                    $variantsFiltered = true;
+                }
+                
+                // Apply discount filter to variants
+                if ($request->filled('discount')) {
+                    $discountFilter = $request->query('discount');
                     
-                    // Add a flag to indicate variants are filtered
+                    $filteredVariants = $filteredVariants->filter(function($variant) use ($discountFilter) {
+                        $hasDiscount = !empty($variant->discount_type) && 
+                                     !empty($variant->discount_value) && 
+                                     $variant->discount_value > 0;
+                        
+                        if ($discountFilter === 'with_discount') {
+                            return $hasDiscount;
+                        } elseif ($discountFilter === 'without_discount') {
+                            return !$hasDiscount;
+                        }
+                        return true;
+                    });
+                    $variantsFiltered = true;
+                }
+                
+                // Update the variants relationship if any filtering was applied
+                if ($variantsFiltered) {
+                    $product->setRelation('variants', $filteredVariants->values());
                     $product->variants_filtered = true;
+                    $product->total_variants = $product->variants->count();
+                    $product->filtered_variants_count = $filteredVariants->count();
                 }
             }
         }

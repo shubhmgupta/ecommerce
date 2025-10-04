@@ -40,6 +40,9 @@ Route::get('categories/slug/{slug}',[CategoryController::class,'showBySlug']);
 Route::get('categories/{id}/subcategories',[CategoryController::class,'subcategories']);
 Route::get('categories/{id}/products',[CategoryController::class,'products']);
 
+Route::get('attributes',[App\Http\Controllers\API\AttributeController::class,'index']);
+Route::get('attributes/products',[App\Http\Controllers\API\AttributeController::class,'getProductAttributes']);
+
 // User routes
 Route::get('cart',[CartController::class,'getCart']);
 Route::post('cart/items',[CartController::class,'addItem']);
