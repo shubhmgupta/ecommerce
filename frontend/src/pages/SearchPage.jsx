@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { Search, Package, Tag } from 'lucide-react'
 import { request } from '../api'
 import ProductCard from '../components/ProductCard'
+import CategoryCard from '../components/CategoryCard'
 
 export default function SearchPage() {
   const [searchParams] = useSearchParams()
@@ -87,25 +88,9 @@ export default function SearchPage() {
                       <Tag className="w-6 h-6 mr-3 text-indigo-600" />
                       Categories ({results.categories.length})
                     </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                       {results.categories.map((category) => (
-                        <Link
-                          key={category.id}
-                          to={`/categories/${category.id}`}
-                          className="group p-4 rounded-lg border border-gray-200 hover:border-indigo-200 hover:bg-indigo-50 transition-all"
-                        >
-                          <div className="flex items-center space-x-4">
-                            <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center group-hover:bg-indigo-200 transition-colors">
-                              <Tag className="w-6 h-6 text-indigo-600" />
-                            </div>
-                            <div>
-                              <h4 className="font-semibold text-gray-900 group-hover:text-indigo-900">{category.name}</h4>
-                              <p className="text-sm text-gray-500">
-                                {category.products_count || 0} products
-                              </p>
-                            </div>
-                          </div>
-                        </Link>
+                        <CategoryCard key={category.id} category={category} />
                       ))}
                     </div>
                   </div>
