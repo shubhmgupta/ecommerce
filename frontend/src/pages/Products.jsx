@@ -1414,6 +1414,30 @@ const FilterContent = React.memo(({
   setSortBy,
   onSearch
 }) => {
+  // Local, debounced search input to keep the `input` handler fast and avoid
+  // updating shared filter context on every keystroke which can cause jank.
+  const [localSearch, setLocalSearch] = useState(searchQuery || '');
+  const lastSyncedSearch = useRef(searchQuery || '');
+
+  // Keep local input in sync if external searchQuery changes (e.g. from URL)
+  useEffect(() => {
+    if (searchQuery !== lastSyncedSearch.current) {
+      setLocalSearch(searchQuery || '');
+      lastSyncedSearch.current = searchQuery || '';
+    }
+  }, [searchQuery]);
+
+  // Debounce applying localSearch to the shared filter state
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (localSearch !== lastSyncedSearch.current) {
+        setSearchQuery(localSearch);
+        lastSyncedSearch.current = localSearch;
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [localSearch, setSearchQuery]);
+
   return (
     <div className="flex flex-col space-y-6 sm:space-y-7">
       {/* Search */}
@@ -1424,8 +1448,8 @@ const FilterContent = React.memo(({
             <input
               type="text"
               placeholder="Search products..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
               className="flex-1 pl-12 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
             />
             <Search size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />

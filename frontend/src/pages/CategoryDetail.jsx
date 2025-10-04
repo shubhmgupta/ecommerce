@@ -20,20 +20,20 @@ const ProductCardSkeleton = () => (
   </div>
 );
 
-// Unified Dual Range Slider - Same as Products page
+// Unified Dual Range Slider - copied from Products.jsx (robust pointer/z-index handling)
 const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, onChange }) => {
   // Convert string values to numbers with proper defaults
   const [minVal, setMinVal] = useState(minValue ? Number(minValue) : min);
   const [maxVal, setMaxVal] = useState(maxValue ? Number(maxValue) : max);
   const [activeSlider, setActiveSlider] = useState(null);
   const [hoveredSlider, setHoveredSlider] = useState(null);
-  
+    
   // Refs for direct DOM manipulation
   const minInputRef = useRef(null);
   const maxInputRef = useRef(null);
   const sliderContainerRef = useRef(null);
 
-  // Update local state when props change
+    // Update local state when props change
   useEffect(() => {
     if (activeSlider !== null) return;
     setMinVal(minValue ? Number(minValue) : min);
@@ -58,46 +58,58 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
     onChange(Math.min(minVal, newValue), Math.max(minVal, newValue));
   }, [min, max, minVal, onChange]);
 
-  // Handle mouse/touch events to manage z-index
-  const handleMinPointerDown = useCallback(() => {
-    setActiveSlider('min');
-    if (minInputRef.current && maxInputRef.current) {
-      minInputRef.current.style.zIndex = '20';
-      maxInputRef.current.style.zIndex = '10';
-    }
-  }, []);
+    // Handle mouse/touch events to manage z-index
+    const handleMinPointerDown = useCallback(() => {
+        setActiveSlider('min');
+        if (minInputRef.current && maxInputRef.current) {
+            minInputRef.current.style.zIndex = '20';
+            maxInputRef.current.style.zIndex = '10';
+        }
+    }, []);
 
-  const handleMaxPointerDown = useCallback(() => {
-    setActiveSlider('max');
-    if (maxInputRef.current && minInputRef.current) {
-      maxInputRef.current.style.zIndex = '20';
-      minInputRef.current.style.zIndex = '10';
-    }
-  }, []);
+    const handleMaxPointerDown = useCallback(() => {
+        setActiveSlider('max');
+        if (maxInputRef.current && minInputRef.current) {
+            maxInputRef.current.style.zIndex = '20';
+            minInputRef.current.style.zIndex = '10';
+        }
+    }, []);
 
-  // Handle pointer up globally
-  useEffect(() => {
-    const handlePointerUp = () => setActiveSlider(null);
-    document.addEventListener('pointerup', handlePointerUp);
-    document.addEventListener('mouseup', handlePointerUp);
-    document.addEventListener('touchend', handlePointerUp);
-    return () => {
-      document.removeEventListener('pointerup', handlePointerUp);
-      document.removeEventListener('mouseup', handlePointerUp);
-      document.removeEventListener('touchend', handlePointerUp);
-    };
-  }, []);
+    const handlePointerUp = useCallback(() => {
+        setTimeout(() => {
+            setActiveSlider(null);
+      setHoveredSlider(null);
+            // Reset z-index after interaction
+            if (minInputRef.current && maxInputRef.current) {
+                minInputRef.current.style.zIndex = '';
+                maxInputRef.current.style.zIndex = '';
+            }
+        }, 100);
+    }, []);
 
-  // Calculate percentages for visual display - Ensure proper ordering
-  const actualMinVal = Math.min(minVal, maxVal);
-  const actualMaxVal = Math.max(minVal, maxVal);
-  const actualMinPercent = ((actualMinVal - min) / (max - min)) * 100;
-  const actualMaxPercent = ((actualMaxVal - min) / (max - min)) * 100;
-  
-  // For calculating distances (for hover/pointer detection)
+    // Add global pointer up listener
+    useEffect(() => {
+        document.addEventListener('pointerup', handlePointerUp);
+        document.addEventListener('mouseup', handlePointerUp);
+        document.addEventListener('touchend', handlePointerUp);
+        
+        return () => {
+            document.removeEventListener('pointerup', handlePointerUp);
+            document.removeEventListener('mouseup', handlePointerUp);
+            document.removeEventListener('touchend', handlePointerUp);
+        };
+    }, [handlePointerUp]);
+
   const minPercent = ((minVal - min) / (max - min)) * 100;
   const maxPercent = ((maxVal - min) / (max - min)) * 100;
+  
+  // Calculate actual range for visual fill (handles crossing)
+  const actualMin = Math.min(minVal, maxVal);
+  const actualMax = Math.max(minVal, maxVal);
+  const actualMinPercent = ((actualMin - min) / (max - min)) * 100;
+  const actualMaxPercent = ((actualMax - min) / (max - min)) * 100;
 
+  // Container-level hover detection to decide which thumb should be on top before click
   const handleContainerPointerMove = useCallback((e) => {
     if (!sliderContainerRef.current) return;
     const rect = sliderContainerRef.current.getBoundingClientRect();
@@ -134,67 +146,67 @@ const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, 
     }
   }, [minPercent, maxPercent]);
 
-  return (
-    <div
-      className="unified-dual-range"
-      ref={sliderContainerRef}
-      onPointerMove={handleContainerPointerMove}
-      onPointerLeave={handleContainerPointerLeave}
-      onPointerDownCapture={handleContainerPointerDownCapture}
-      onTouchMove={handleContainerPointerMove}
-      onTouchStart={handleContainerPointerDownCapture}
-    >
-      <div className="unified-track"></div>
-      <div
-        className="unified-fill"
-        style={{
-          left: `${actualMinPercent}%`,
-          width: `${actualMaxPercent - actualMinPercent}%`
-        }}
-      ></div>
-      <input
-        ref={minInputRef}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={minVal}
-        onChange={handleMinChange}
-        onPointerDown={handleMinPointerDown}
-        onMouseDown={handleMinPointerDown}
-        onTouchStart={handleMinPointerDown}
-        className="unified-input min-input"
-        aria-label="Minimum price"
+    return (
+        <div
+          className="unified-dual-range"
+          ref={sliderContainerRef}
+          onPointerMove={handleContainerPointerMove}
+          onPointerLeave={handleContainerPointerLeave}
+          onPointerDownCapture={handleContainerPointerDownCapture}
+          onTouchMove={handleContainerPointerMove}
+          onTouchStart={handleContainerPointerDownCapture}
+        >
+            <div className="unified-track"></div>
+            <div
+                className="unified-fill"
+                style={{
+                    left: `${actualMinPercent}%`,
+                    width: `${actualMaxPercent - actualMinPercent}%`
+                }}
+            ></div>
+            <input
+                ref={minInputRef}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={minVal}
+                onChange={handleMinChange}
+                onPointerDown={handleMinPointerDown}
+                onMouseDown={handleMinPointerDown}
+                onTouchStart={handleMinPointerDown}
+                className="unified-input min-input"
+                aria-label="Minimum price"
         style={{ 
-          zIndex: activeSlider === 'min' || (!activeSlider && hoveredSlider === 'min') ? 30 : 15,
+      zIndex: activeSlider === 'min' || (!activeSlider && hoveredSlider === 'min') ? 30 : 15,
           left: 0,
           right: 0
         }}
-      />
-      <input
-        ref={maxInputRef}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={maxVal}
-        onChange={handleMaxChange}
-        onPointerDown={handleMaxPointerDown}
-        onMouseDown={handleMaxPointerDown}
-        onTouchStart={handleMaxPointerDown}
-        className="unified-input max-input"
-        aria-label="Maximum price"
+            />
+            <input
+                ref={maxInputRef}
+                type="range"
+                min={min}
+                max={max}
+                step={step}
+                value={maxVal}
+                onChange={handleMaxChange}
+                onPointerDown={handleMaxPointerDown}
+                onMouseDown={handleMaxPointerDown}
+                onTouchStart={handleMaxPointerDown}
+                className="unified-input max-input"
+                aria-label="Maximum price"
         style={{ 
-          zIndex: activeSlider === 'max' || (!activeSlider && hoveredSlider === 'max') ? 30 : 15,
+      zIndex: activeSlider === 'max' || (!activeSlider && hoveredSlider === 'max') ? 30 : 15,
           left: 0,
           right: 0
         }}
-      />
-    </div>
-  );
+            />
+        </div>
+    );
 });
 
-// Add the range slider styles
+// Updated CSS for better thumb interaction (identical to Products.jsx)
 const sliderStyles = `
   /* Unified Dual Range Slider - OPTIMIZED */
   .unified-dual-range {
@@ -259,7 +271,7 @@ const sliderStyles = `
   .unified-input::-moz-range-track {
     background: transparent;
     border: none;
-    height: 8px;   
+    height: 8px;
   }
   
   /* Custom Thumbs - WebKit */
@@ -318,6 +330,59 @@ const sliderStyles = `
     transform: scale(1.15);
     box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
     border-color: #b91c1c;
+  }
+
+  /* Z-index Management - Handled dynamically via React state inline styles */
+
+  /* Ensure thumbs respond to hover for better UX */
+  .unified-input:hover {
+    cursor: grab;
+  }
+  
+  .unified-input:active {
+    cursor: grabbing;
+  }
+
+  /* Make sure both inputs are fully interactive - Enhanced for mobile */
+  .unified-input {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  
+  /* Track should not block input events */
+  .unified-track,
+  .unified-fill {
+    pointer-events: none;
+    touch-action: none;
+  }
+  
+  /* Mobile-specific touch optimizations */
+  @media (max-width: 768px) {
+    .unified-dual-range {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    
+    .unified-input {
+      /* Increase touch target area on mobile */
+      padding: 10px 0;
+    }
+  }
+  
+  /* Focus Styles */
+  .unified-input:focus {
+    outline: none;
+  }
+  
+  .unified-input:focus::-webkit-slider-thumb {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(234, 88, 12, 0.3);
+  }
+  
+  .unified-input:focus::-moz-range-thumb {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 3px rgba(234, 88, 12, 0.3);
   }
 `;
 
