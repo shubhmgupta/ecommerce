@@ -699,8 +699,8 @@ const CategoryDetail = () => {
             {showMobileFilters && (
               <div className="fixed inset-0 z-50 lg:hidden">
                 <div className="fixed inset-0 bg-black bg-opacity-50" onClick={() => setShowMobileFilters(false)} />
-                <div className="fixed right-0 top-0 h-full w-full max-w-sm bg-white shadow-xl">
-                  <div className="flex items-center justify-between p-4 border-b border-gray-100">
+                <div className="fixed left-0 right-0 bottom-0 w-full max-w-full bg-white shadow-2xl rounded-t-2xl animate-slide-up" style={{ minHeight: '60vh', maxHeight: '85vh', overflow: 'hidden' }}>
+                  <div className="flex items-center justify-between p-4 border-b border-gray-100 rounded-t-2xl">
                     <h3 className="text-lg font-semibold text-gray-900">Filters</h3>
                     <button
                       onClick={() => setShowMobileFilters(false)}
@@ -709,7 +709,7 @@ const CategoryDetail = () => {
                       <X size={20} />
                     </button>
                   </div>
-                  <div className="p-4 h-full overflow-y-auto pb-20">
+                  <div className="p-4 overflow-y-auto pb-24" style={{ maxHeight: 'calc(85vh - 64px)' }}>
                     <FilterContent 
                       searchQuery={searchQuery}
                       setSearchQuery={setSearchQuery}
@@ -726,15 +726,16 @@ const CategoryDetail = () => {
                       setSortBy={setSortBy}
                     />
                   </div>
-                  <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100">
+                  <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 rounded-b-2xl">
                     <button
                       onClick={() => setShowMobileFilters(false)}
-                      className="w-full bg-orange-600 text-white py-3 rounded-lg hover:bg-orange-700 transition-colors"
+                      className="w-full bg-orange-600 text-white py-3 rounded-xl hover:bg-orange-700 transition-colors"
                     >
                       Apply Filters
                     </button>
                   </div>
                 </div>
+                <style>{`.animate-slide-up { animation: slideUpSheet 0.3s cubic-bezier(.4,0,.2,1); } @keyframes slideUpSheet { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }`}</style>
               </div>
             )}
           </div>
