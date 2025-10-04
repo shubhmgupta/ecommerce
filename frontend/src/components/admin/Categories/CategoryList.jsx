@@ -46,7 +46,8 @@ const CategoryList = ({
   };
 
   const handleDeleteClick = (category) => {
-    onDelete(category.category_id);
+    // pass the whole category object so parent can show confirm dialog and access name/flags
+    onDelete(category);
   };
 
   // Recursive component to render category hierarchy
