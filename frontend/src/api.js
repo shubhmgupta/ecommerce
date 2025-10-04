@@ -101,6 +101,18 @@ async function request(path, opts = {}) {
   }
   const data = await res.json().catch(() => null)
   if (!res.ok) {
+    // Handle rate limiting with exponential backoff
+    if (res.status === 429 && !opts._retry_count) {
+      const retryAfter = res.headers.get('Retry-After') || '2';
+      const delay = Math.min(parseInt(retryAfter) * 1000, 5000); // Max 5 seconds
+      
+      await new Promise(resolve => setTimeout(resolve, delay));
+      
+      // Retry once with exponential backoff
+      opts._retry_count = 1;
+      return request(path, opts);
+    }
+    
     try{
       if (!silent) {
         // convert headers to plain object (some headers may be a Headers instance)
@@ -116,10 +128,15 @@ async function request(path, opts = {}) {
           // ignore
         }
         const errObj = { url, status: res.status, body: data, headers: loggedHeaders }
-        // Log a stringified copy so it's easy to copy/paste from console
-        console.error('API request failed', JSON.stringify(errObj, null, 2))
-        // Also keep original object for interactive inspection
-        console.error('API request failed (object)', errObj)
+        // Special handling for rate limiting
+        if (res.status === 429) {
+          console.warn('API rate limit exceeded - consider reducing request frequency', errObj);
+        } else {
+          // Log a stringified copy so it's easy to copy/paste from console
+          console.error('API request failed', JSON.stringify(errObj, null, 2))
+          // Also keep original object for interactive inspection
+          console.error('API request failed (object)', errObj)
+        }
       }
     }catch(e){}
     throw { status: res.status, data }

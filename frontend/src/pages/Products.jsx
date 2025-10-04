@@ -375,7 +375,7 @@ const ProductsDataManager = React.memo(({ children }) => {
     if (filters?.searchQuery !== undefined) {
       const timer = setTimeout(() => {
         setDebouncedSearchQuery(filters.searchQuery);
-      }, 500);
+      }, 800);
       return () => clearTimeout(timer);
     }
   }, [filters?.searchQuery]);
@@ -385,7 +385,7 @@ const ProductsDataManager = React.memo(({ children }) => {
     if (filters?.priceRange) {
       const timer = setTimeout(() => {
         setDebouncedPriceRange(filters.priceRange);
-      }, 500);
+      }, 1000);
       return () => clearTimeout(timer);
     }
   }, [filters?.priceRange]);

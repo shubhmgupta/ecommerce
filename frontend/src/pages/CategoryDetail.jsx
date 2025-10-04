@@ -1,9 +1,325 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, Filter, X, Search } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import CategoryCard from '../components/CategoryCard';
+const VariantCard = React.lazy(() => import('../components/VariantCard'));
 import * as api from '../api';
+
+// ProductCardSkeleton component for loading states
+const ProductCardSkeleton = () => (
+  <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 animate-pulse">
+    <div className="aspect-[4/3] bg-gray-200 rounded-lg mb-3"></div>
+    <div className="h-4 bg-gray-200 rounded mb-2"></div>
+    <div className="h-3 bg-gray-200 rounded w-2/3 mb-2"></div>
+    <div className="flex items-center gap-2 mb-2">
+      <div className="h-4 bg-gray-200 rounded w-16"></div>
+      <div className="h-3 bg-gray-200 rounded w-12"></div>
+    </div>
+    <div className="h-8 bg-gray-200 rounded"></div>
+  </div>
+);
+
+// Unified Dual Range Slider - Same as Products page
+const SingleLineRangeSlider = React.memo(({ min, max, step, minValue, maxValue, onChange }) => {
+  // Convert string values to numbers with proper defaults
+  const [minVal, setMinVal] = useState(minValue ? Number(minValue) : min);
+  const [maxVal, setMaxVal] = useState(maxValue ? Number(maxValue) : max);
+  const [activeSlider, setActiveSlider] = useState(null);
+  const [hoveredSlider, setHoveredSlider] = useState(null);
+  
+  // Refs for direct DOM manipulation
+  const minInputRef = useRef(null);
+  const maxInputRef = useRef(null);
+  const sliderContainerRef = useRef(null);
+
+  // Update local state when props change
+  useEffect(() => {
+    if (activeSlider !== null) return;
+    setMinVal(minValue ? Number(minValue) : min);
+    setMaxVal(maxValue ? Number(maxValue) : max);
+  }, [minValue, maxValue, min, max, activeSlider]);
+
+  const handleMinChange = useCallback((e) => {
+    const raw = Number(e.target.value);
+    const newValue = Math.max(min, Math.min(raw, max));
+    
+    setMinVal(newValue);
+    // Always use the actual min/max regardless of which is smaller
+    onChange(Math.min(newValue, maxVal), Math.max(newValue, maxVal));
+  }, [min, max, maxVal, onChange]);
+
+  const handleMaxChange = useCallback((e) => {
+    const raw = Number(e.target.value);
+    const newValue = Math.max(min, Math.min(raw, max));
+    
+    setMaxVal(newValue);
+    // Always use the actual min/max regardless of which is smaller
+    onChange(Math.min(minVal, newValue), Math.max(minVal, newValue));
+  }, [min, max, minVal, onChange]);
+
+  // Handle mouse/touch events to manage z-index
+  const handleMinPointerDown = useCallback(() => {
+    setActiveSlider('min');
+    if (minInputRef.current && maxInputRef.current) {
+      minInputRef.current.style.zIndex = '20';
+      maxInputRef.current.style.zIndex = '10';
+    }
+  }, []);
+
+  const handleMaxPointerDown = useCallback(() => {
+    setActiveSlider('max');
+    if (maxInputRef.current && minInputRef.current) {
+      maxInputRef.current.style.zIndex = '20';
+      minInputRef.current.style.zIndex = '10';
+    }
+  }, []);
+
+  // Handle pointer up globally
+  useEffect(() => {
+    const handlePointerUp = () => setActiveSlider(null);
+    document.addEventListener('pointerup', handlePointerUp);
+    document.addEventListener('mouseup', handlePointerUp);
+    document.addEventListener('touchend', handlePointerUp);
+    return () => {
+      document.removeEventListener('pointerup', handlePointerUp);
+      document.removeEventListener('mouseup', handlePointerUp);
+      document.removeEventListener('touchend', handlePointerUp);
+    };
+  }, []);
+
+  // Calculate percentages for visual display - Ensure proper ordering
+  const actualMinVal = Math.min(minVal, maxVal);
+  const actualMaxVal = Math.max(minVal, maxVal);
+  const actualMinPercent = ((actualMinVal - min) / (max - min)) * 100;
+  const actualMaxPercent = ((actualMaxVal - min) / (max - min)) * 100;
+  
+  // For calculating distances (for hover/pointer detection)
+  const minPercent = ((minVal - min) / (max - min)) * 100;
+  const maxPercent = ((maxVal - min) / (max - min)) * 100;
+
+  const handleContainerPointerMove = useCallback((e) => {
+    if (!sliderContainerRef.current) return;
+    const rect = sliderContainerRef.current.getBoundingClientRect();
+    // Handle both mouse and touch events
+    const x = (e.clientX || (e.touches && e.touches[0]?.clientX)) - rect.left;
+    const pct = Math.max(0, Math.min(100, (x / Math.max(1, rect.width)) * 100));
+    const distMin = Math.abs(pct - minPercent);
+    const distMax = Math.abs(pct - maxPercent);
+    setHoveredSlider(distMin <= distMax ? 'min' : 'max');
+  }, [minPercent, maxPercent]);
+
+  const handleContainerPointerLeave = useCallback(() => setHoveredSlider(null), []);
+
+  // Ensure nearest thumb is raised before the actual pointerdown reaches inputs (works for touch too)
+  const handleContainerPointerDownCapture = useCallback((e) => {
+    if (!sliderContainerRef.current) return;
+    const rect = sliderContainerRef.current.getBoundingClientRect();
+    // Handle both mouse and touch events
+    const x = (e.clientX || (e.touches && e.touches[0]?.clientX)) - rect.left;
+    const pct = Math.max(0, Math.min(100, (x / Math.max(1, rect.width)) * 100));
+    const distMin = Math.abs(pct - minPercent);
+    const distMax = Math.abs(pct - maxPercent);
+    const winner = distMin <= distMax ? 'min' : 'max';
+    setHoveredSlider(winner);
+    setActiveSlider(winner);
+    if (minInputRef.current && maxInputRef.current) {
+      if (winner === 'min') {
+        minInputRef.current.style.zIndex = '20';
+        maxInputRef.current.style.zIndex = '10';
+      } else {
+        maxInputRef.current.style.zIndex = '20';
+        minInputRef.current.style.zIndex = '10';
+      }
+    }
+  }, [minPercent, maxPercent]);
+
+  return (
+    <div
+      className="unified-dual-range"
+      ref={sliderContainerRef}
+      onPointerMove={handleContainerPointerMove}
+      onPointerLeave={handleContainerPointerLeave}
+      onPointerDownCapture={handleContainerPointerDownCapture}
+      onTouchMove={handleContainerPointerMove}
+      onTouchStart={handleContainerPointerDownCapture}
+    >
+      <div className="unified-track"></div>
+      <div
+        className="unified-fill"
+        style={{
+          left: `${actualMinPercent}%`,
+          width: `${actualMaxPercent - actualMinPercent}%`
+        }}
+      ></div>
+      <input
+        ref={minInputRef}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={minVal}
+        onChange={handleMinChange}
+        onPointerDown={handleMinPointerDown}
+        onMouseDown={handleMinPointerDown}
+        onTouchStart={handleMinPointerDown}
+        className="unified-input min-input"
+        aria-label="Minimum price"
+        style={{ 
+          zIndex: activeSlider === 'min' || (!activeSlider && hoveredSlider === 'min') ? 30 : 15,
+          left: 0,
+          right: 0
+        }}
+      />
+      <input
+        ref={maxInputRef}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={maxVal}
+        onChange={handleMaxChange}
+        onPointerDown={handleMaxPointerDown}
+        onMouseDown={handleMaxPointerDown}
+        onTouchStart={handleMaxPointerDown}
+        className="unified-input max-input"
+        aria-label="Maximum price"
+        style={{ 
+          zIndex: activeSlider === 'max' || (!activeSlider && hoveredSlider === 'max') ? 30 : 15,
+          left: 0,
+          right: 0
+        }}
+      />
+    </div>
+  );
+});
+
+// Add the range slider styles
+const sliderStyles = `
+  /* Unified Dual Range Slider - OPTIMIZED */
+  .unified-dual-range {
+    position: relative;
+    width: 100%;
+    height: 40px;
+    margin: 15px 0;
+    display: flex;
+    align-items: center;
+    overflow: visible;
+  }
+  
+  /* Main Track Background */
+  .unified-track {
+    position: absolute;
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+  
+  /* Active Range Fill */
+  .unified-fill {
+    position: absolute;
+    height: 8px;
+    background: linear-gradient(90deg, #ea580c, #f97316);
+    border-radius: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    transition: all 0.15s ease;
+    box-shadow: 0 1px 3px rgba(234, 88, 12, 0.2);
+  }
+  
+  /* Range Input Base - CRITICAL FIX */
+  .unified-input {
+    position: absolute;
+    width: 100%;
+    height: 40px;
+    top: 0;
+    left: 0;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background: transparent;
+    outline: none;
+    pointer-events: all;
+    cursor: pointer;
+    margin: 0;
+    padding: 0;
+  }
+  
+  /* Remove default track styling */
+  .unified-input::-webkit-slider-track {
+    background: transparent;
+    border: none;
+    height: 8px;
+  }
+  
+  .unified-input::-moz-range-track {
+    background: transparent;
+    border: none;
+    height: 8px;   
+  }
+  
+  /* Custom Thumbs - WebKit */
+  .unified-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #ea580c;
+    cursor: grab;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(234, 88, 12, 0.1);
+    transition: all 0.15s ease;
+    position: relative;
+    z-index: inherit;
+  }
+  
+  /* Custom Thumbs - Firefox */
+  .unified-input::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 3px solid #ea580c;
+    cursor: grab;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(234, 88, 12, 0.1);
+    -moz-appearance: none;
+    transition: all 0.15s ease;
+    position: relative;
+    z-index: inherit;
+  }
+  
+  /* Hover Effects */
+  .unified-input:hover::-webkit-slider-thumb {
+    transform: scale(1.1);
+    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25), 0 0 0 2px rgba(234, 88, 12, 0.15);
+    border-color: #dc2626;
+  }
+  
+  .unified-input:hover::-moz-range-thumb {
+    transform: scale(1.1);
+    box-shadow: 0 3px 8px rgba(234, 88, 12, 0.25), 0 0 0 2px rgba(234, 88, 12, 0.15);
+    border-color: #dc2626;
+  }
+  
+  /* Active/Dragging State */
+  .unified-input:active::-webkit-slider-thumb {
+    cursor: grabbing;
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
+    border-color: #b91c1c;
+  }
+  
+  .unified-input:active::-moz-range-thumb {
+    cursor: grabbing;
+    transform: scale(1.15);
+    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3), 0 0 0 3px rgba(234, 88, 12, 0.2);
+    border-color: #b91c1c;
+  }
+`;
 
 const CategoryDetail = () => {
   const { slug, id } = useParams();
@@ -39,29 +355,71 @@ const CategoryDetail = () => {
   
   // UI states
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  
+  // Debounced filter values
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
+  const [debouncedPriceRange, setDebouncedPriceRange] = useState(priceRange);
+  const [productsLoading, setProductsLoading] = useState(false);
 
   const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+  // Inject CSS styles for the unified dual range slider
+  useEffect(() => {
+    const styleId = 'unified-dual-range-styles-category';
+    const existingStyle = document.getElementById(styleId);
+    
+    if (!existingStyle) {
+      const styleElement = document.createElement('style');
+      styleElement.id = styleId;
+      styleElement.textContent = sliderStyles;
+      document.head.appendChild(styleElement);
+    }
+
+    // Cleanup on unmount
+    return () => {
+      const styleElement = document.getElementById(styleId);
+      if (styleElement) {
+        styleElement.remove();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     fetchCategoryDetails();
     fetchAttributes();
   }, [slug, id]);
 
-  // Refetch products when filters change
+  // Debounce search query changes
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Debounce price range changes
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedPriceRange(priceRange);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [priceRange]);
+
+  // Refetch products when filters change (using debounced values)
   useEffect(() => {
     if (category) {
       fetchCategoryProducts(category.id || category.category_id);
     }
-  }, [category, searchQuery, selectedDiscount, selectedStock, priceRange, sortBy, attributeFilters]);
+  }, [category, debouncedSearchQuery, selectedDiscount, selectedStock, debouncedPriceRange, sortBy, attributeFilters]);
 
-  // Update URL params when filters change
+  // Update URL params when filters change (using debounced values)
   useEffect(() => {
     const params = new URLSearchParams();
-    if (searchQuery) params.set('search', searchQuery);
+    if (debouncedSearchQuery) params.set('search', debouncedSearchQuery);
     if (selectedDiscount) params.set('discount', selectedDiscount);
     if (selectedStock) params.set('stock', selectedStock);
-    if (priceRange.min) params.set('min_price', priceRange.min);
-    if (priceRange.max) params.set('max_price', priceRange.max);
+    if (debouncedPriceRange.min) params.set('min_price', debouncedPriceRange.min);
+    if (debouncedPriceRange.max) params.set('max_price', debouncedPriceRange.max);
     if (sortBy && sortBy !== 'name') params.set('sort', sortBy);
     
     // Add attribute filters to URL
@@ -72,7 +430,7 @@ const CategoryDetail = () => {
     });
     
     setSearchParams(params);
-  }, [searchQuery, selectedDiscount, selectedStock, priceRange, sortBy, attributeFilters, setSearchParams]);
+  }, [debouncedSearchQuery, selectedDiscount, selectedStock, debouncedPriceRange, sortBy, attributeFilters, setSearchParams]);
 
   const fetchAttributes = async () => {
     try {
@@ -137,6 +495,8 @@ const CategoryDetail = () => {
 
   const fetchCategoryProducts = async (categoryId) => {
     try {
+      setProductsLoading(true);
+      
       // Build filter parameters
       const attributeParams = {};
       Object.entries(attributeFilters).forEach(([attrId, value]) => {
@@ -148,11 +508,11 @@ const CategoryDetail = () => {
       const params = new URLSearchParams({
         category_id: categoryId.toString(),
         limit: '20',
-        ...(searchQuery && { search: searchQuery }),
+        ...(debouncedSearchQuery && { search: debouncedSearchQuery }),
         ...(selectedDiscount && { discount: selectedDiscount }),
         ...(selectedStock && { stock: selectedStock }),
-        ...(priceRange.min && { min_price: priceRange.min }),
-        ...(priceRange.max && { max_price: priceRange.max }),
+        ...(debouncedPriceRange.min && { min_price: debouncedPriceRange.min }),
+        ...(debouncedPriceRange.max && { max_price: debouncedPriceRange.max }),
         ...(sortBy && sortBy !== 'name' && { sort: sortBy }),
         ...attributeParams
       });
@@ -164,6 +524,8 @@ const CategoryDetail = () => {
     } catch (error) {
       console.error('Error fetching products:', error);
       setProducts([]);
+    } finally {
+      setProductsLoading(false);
     }
   };
 
@@ -401,17 +763,40 @@ const CategoryDetail = () => {
               </select>
             </div>
 
-            {/* Products Grid */}
-            {products.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                {products.map(product => (
-                  <ProductCard 
-                    key={product.product_id || product.id} 
-                    product={product}
-                  />
-                ))}
-              </div>
-            ) : (
+            {/* Products Grid - Enhanced with Variant Support */}
+            <div className="relative">
+              {productsLoading && (
+                <div className="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-10">
+                  <div className="flex items-center gap-2 text-orange-600">
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-orange-600"></div>
+                    <span className="text-sm font-medium">Filtering...</span>
+                  </div>
+                </div>
+              )}
+              
+              {products.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {products.flatMap((product, productIndex) => {
+                    // If product has filtered variants, show each variant as a separate card
+                    if (product.variants_filtered && product.variants && product.variants.length > 0) {
+                      // Show all variants but group them for better layout
+                      return product.variants.map((variant, variantIndex) => (
+                        <Suspense key={`${product.product_id}-${variant.variant_id || variant.id}`} fallback={<ProductCardSkeleton />}>
+                          <VariantCard product={product} variant={variant} />
+                        </Suspense>
+                      ));
+                    } else {
+                      // Show regular product card
+                      return (
+                        <ProductCard 
+                          key={product.product_id || product.id} 
+                          product={product}
+                        />
+                      );
+                    }
+                  })}
+                </div>
+              ) : (
               <div className="text-center py-12 bg-white rounded-lg border border-gray-100">
                 <div className="w-12 h-12 mx-auto mb-3 bg-gray-100 rounded-full flex items-center justify-center">
                   <Filter className="w-6 h-6 text-gray-400" />
@@ -433,6 +818,7 @@ const CategoryDetail = () => {
                 )}
               </div>
             )}
+            </div>
           </div>
         </section>
 
@@ -546,23 +932,51 @@ const FilterContent = ({
       ))}
 
       {/* Price Range */}
-      <div className="flex flex-col">
+      <div>
         <label className="block text-sm font-medium text-gray-700 mb-3">Price Range</label>
-        <div className="flex gap-3">
-          <input
-            type="number"
-            placeholder="Min"
-            value={priceRange.min}
-            onChange={(e) => setPriceRange(prev => ({ ...prev, min: e.target.value }))}
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
+        <div className="flex flex-col space-y-4">
+          {/* Single Line Dual Range Slider */}
+          <SingleLineRangeSlider
+            min={0}
+            max={100000}
+            step={500}
+            minValue={priceRange.min ? Number(priceRange.min) : 0}
+            maxValue={priceRange.max ? Number(priceRange.max) : 100000}
+            onChange={(minVal, maxVal) => {
+              setPriceRange({
+                min: minVal === 0 ? '' : minVal.toString(),
+                max: maxVal === 100000 ? '' : maxVal.toString()
+              });
+            }}
           />
-          <input
-            type="number"
-            placeholder="Max"
-            value={priceRange.max}
-            onChange={(e) => setPriceRange(prev => ({ ...prev, max: e.target.value }))}
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm"
-          />
+          {/* Value Display - Shows Min and Max Values */}
+          <div className="flex items-center justify-between text-sm text-gray-600 mb-3">
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-orange-600">Min:</span>
+              <span className="font-semibold">₹{priceRange.min ? Number(priceRange.min).toLocaleString() : '0'}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <div className="w-8 h-px bg-gradient-to-r from-orange-400 to-orange-600"></div>
+              <div className="w-2 h-2 bg-orange-500 rounded-full"></div>
+              <div className="w-8 h-px bg-gradient-to-r from-orange-400 to-orange-600"></div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-orange-600">Max:</span>
+              <span className="font-semibold">₹{priceRange.max ? Number(priceRange.max).toLocaleString() : '100,000'}</span>
+            </div>
+          </div>   
+          
+          {/* Price Display */}
+          {(priceRange.min || priceRange.max) && (
+            <div className="text-sm text-orange-600 bg-orange-50 px-3 py-2 rounded-lg">
+              {priceRange.min && priceRange.max 
+                ? `₹${Number(priceRange.min).toLocaleString()} - ₹${Number(priceRange.max).toLocaleString()}`
+                : priceRange.min 
+                ? `Above ₹${Number(priceRange.min).toLocaleString()}`
+                : `Below ₹${Number(priceRange.max).toLocaleString()}`
+              }
+            </div>
+          )}
         </div>
       </div>
     </div>
