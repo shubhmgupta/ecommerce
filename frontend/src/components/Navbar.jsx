@@ -26,10 +26,11 @@ export default function Navbar() {
 
   const navigationLinks = isAdmin 
     ? [
-        { to: '/admin', label: 'Dashboard', end: true },
+        { to: '/admin/dashboard', label: 'Dashboard', end: true },
         { to: '/admin/products', label: 'Products' },
         { to: '/admin/categories', label: 'Categories' },
         { to: '/admin/orders', label: 'Orders' },
+        { to: '/admin/coupons', label: 'Coupons' },
       ]
     : [
         { to: '/', label: 'Home', end: true },
@@ -38,7 +39,10 @@ export default function Navbar() {
       ]
 
   const userMenuLinks = isAdmin 
-    ? []
+    ? [
+      {to:'admin/payment-options',label:'Payment Settings'}
+
+    ]
     : [
         { to: '/account', label: 'My Account' },
         { to: '/orders', label: 'Orders' },
