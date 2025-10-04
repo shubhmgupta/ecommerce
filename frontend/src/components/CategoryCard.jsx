@@ -31,9 +31,10 @@ const CategoryCard = ({ category }) => {
   const imageUrl = getCategoryImageUrl();
   const productCount = category.products_count || category.productCount || 0;
   
-  // Use category.category_id or id for routing, fallback to slug if needed
+  // Use category slug for routing, fallback to ID if slug not available
+  const categorySlug = category.slug || category.category_slug;
   const categoryId = category.category_id || category.id;
-  const categoryPath = categoryId ? `/categories/${categoryId}` : `/category/${category.slug}`;
+  const categoryPath = categorySlug ? `/categories/${categorySlug}` : `/categories/${categoryId}`;
 
   return (
     <div className="group bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-300 border border-gray-200 hover:border-indigo-200 overflow-hidden h-full">

@@ -17,6 +17,13 @@ class ProductController extends Controller
         if ($request->filled('category_id')) {
             $q->where('category_id', $request->query('category_id'));
         }
+        
+        // category filter by slug
+        if ($request->filled('category_slug')) {
+            $q->whereHas('category', function($categoryQuery) use ($request) {
+                $categoryQuery->where('slug', $request->query('category_slug'));
+            });
+        }
 
         // search by name or description
         if ($request->filled('search')) {

@@ -417,7 +417,7 @@ const ProductsDataManager = React.memo(({ children }) => {
           page: page.toString(),
           limit: '12',
           ...(debouncedSearchQuery && { search: debouncedSearchQuery }),
-          ...(filters?.selectedCategory && { category_id: filters.selectedCategory }),
+          ...(filters?.selectedCategory && { category_slug: filters.selectedCategory }),
           ...(filters?.selectedDiscount && { discount: filters.selectedDiscount }),
           ...(filters?.selectedStock && { stock: filters.selectedStock }),
           ...(debouncedPriceRange?.min && { min_price: debouncedPriceRange.min }),
@@ -1444,7 +1444,7 @@ const FilterContent = React.memo(({
           >
             <option value="">All Categories</option>
             {categories.map(category => (
-              <option key={category.category_id || category.id} value={category.category_id || category.id}>
+              <option key={category.category_id || category.id} value={category.slug || category.category_slug}>
                 {category.name || category.category_name}
               </option>
             ))}

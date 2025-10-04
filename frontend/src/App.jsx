@@ -134,7 +134,7 @@ function InnerApp(){
               <Route path="/" element={<Home />} />
               <Route path="/products" element={<Products />} />
               <Route path="/categories" element={<Categories />} />
-              <Route path="/categories/:id" element={<CategoryDetail />} />
+              <Route path="/categories/:slug" element={<CategoryDetail />} />
               <Route path="/category/:slug" element={<CategoryDetail />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/products/:id" element={<ProductDetail />} />
