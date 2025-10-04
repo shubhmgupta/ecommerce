@@ -27,7 +27,8 @@ class ProductController extends Controller
         }
 
         // price range (applies to variant price OR base_price)
-        if ($request->filled('min_price') || $request->filled('max_price')) {
+        $hasPriceFilter = $request->filled('min_price') || $request->filled('max_price');
+        if ($hasPriceFilter) {
             $min = $request->query('min_price');
             $max = $request->query('max_price');
             $q->where(function($builder) use ($min, $max) {
@@ -71,6 +72,33 @@ class ProductController extends Controller
 
         $perPage = intval($request->query('per_page', 15));
         $products = $q->paginate(max(1, min(100, $perPage)));
+        
+        // If price filtering is applied, filter variants to only show those in range
+        if ($hasPriceFilter) {
+            $min = $request->query('min_price');
+            $max = $request->query('max_price');
+            
+            foreach ($products->items() as $product) {
+                if ($product->variants && count($product->variants) > 0) {
+                    // Filter variants to only include those within price range
+                    $filteredVariants = $product->variants->filter(function($variant) use ($min, $max) {
+                        $variantPrice = $variant->price;
+                        
+                        if ($min && $variantPrice < $min) return false;
+                        if ($max && $variantPrice > $max) return false;
+                        
+                        return true;
+                    });
+                    
+                    // Update the variants relationship
+                    $product->setRelation('variants', $filteredVariants);
+                    
+                    // Add a flag to indicate variants are filtered
+                    $product->variants_filtered = true;
+                }
+            }
+        }
+        
         return response()->json($products);
     }
 

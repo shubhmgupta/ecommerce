@@ -4,6 +4,24 @@ import Breadcrumb from '../components/Breadcrumb';
 import { Search, Filter, X, ChevronDown } from 'lucide-react';
 import * as api from '../api';
 
+// Hook to track screen size for responsive variant display
+const useScreenSize = () => {
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const checkScreenSize = () => {
+      setIsDesktop(window.innerWidth >= 1024);
+    };
+
+    checkScreenSize();
+    window.addEventListener('resize', checkScreenSize);
+    
+    return () => window.removeEventListener('resize', checkScreenSize);
+  }, []);
+
+  return isDesktop;
+};
+
 // Error Boundary Component
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -60,6 +78,7 @@ class ErrorBoundary extends React.Component {
 
 // Lazy load ProductCard for better performance
 const ProductCard = lazy(() => import('../components/ProductCard'));
+const VariantCard = lazy(() => import('../components/VariantCard'));
 
 
 // Create a separate context for filter state to prevent product re-renders
@@ -97,6 +116,87 @@ const FilterProvider = ({ children }) => {
     <FilterContext.Provider value={contextValue}>
       {children}
     </FilterContext.Provider>
+  );
+};
+
+// Component to handle product grid content with responsive variant display
+const ProductGridContent = ({ products }) => {
+  const isDesktop = useScreenSize();
+
+  return (
+    <>
+      {products.flatMap((product, productIndex) => {
+        // If product has filtered variants, show each variant as a separate card
+        if (product.variants_filtered && product.variants && product.variants.length > 0) {
+          // Show all variants but group them for better layout
+          return product.variants.map((variant, variantIndex) => (
+            <Suspense key={`${product.product_id}-${variant.variant_id || variant.id}`} fallback={<ProductCardSkeleton />}>
+              <VariantCard product={product} variant={variant} />
+            </Suspense>
+          ));
+        } else {
+          // Show regular product card
+          return (
+            <Suspense key={product.product_id || product.id} fallback={<ProductCardSkeleton />}>
+              <ProductCard product={product} />
+            </Suspense>
+          );
+        }
+      })}
+    </>
+  );
+};
+
+// Component with dynamic grid layout based on content type
+const ProductGridWithDynamicLayout = ({ products, productsLoading }) => {
+  const isDesktop = useScreenSize();
+  
+  // Check if any products have filtered variants
+  const hasVariants = products.some(product => 
+    product.variants_filtered && product.variants && product.variants.length > 0
+  );
+
+  // Count total variants being displayed
+  const variantCount = products.reduce((count, product) => {
+    if (product.variants_filtered && product.variants && product.variants.length > 0) {
+      return count + product.variants.length;
+    }
+    return count;
+  }, 0);
+
+  // Dynamic grid classes based on content type
+  const getGridClasses = () => {
+    if (hasVariants) {
+      // When showing variants, limit to 2 per row
+      return "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6";
+    } else {
+      // Regular product layout - 2 per row
+      return "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2 gap-6";
+    }
+  };
+
+  return (
+    <>
+      {hasVariants && (
+        <div className="mb-4 text-sm text-gray-600 bg-blue-50 border border-blue-200 rounded-lg p-3">
+          <div className="flex items-center gap-2">
+            <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
+            <span>
+              Showing <span className="font-semibold text-blue-700">{variantCount} product variants</span> based on your price filter
+            </span>
+          </div>
+        </div>
+      )}
+      
+      <div className={getGridClasses()}>
+        <ProductGridContent products={products} />
+        
+        {/* Show additional skeletons while filtering */}
+        {productsLoading && [...Array(3)].map((_, index) => (
+          <ProductCardSkeleton key={`skeleton-${index}`} />
+        ))}
+      </div>
+    </>
   );
 };
 
@@ -178,18 +278,8 @@ const MainProductsContent = React.memo(({
         )}
         
         {products.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {products.map((product, index) => (
-              <Suspense key={product.product_id || product.id} fallback={<ProductCardSkeleton />}>
-                <ProductCard product={product} />
-              </Suspense>
-            ))}
-            
-            {/* Show additional skeletons while filtering */}
-            {productsLoading && [...Array(3)].map((_, index) => (
-              <ProductCardSkeleton key={`skeleton-${index}`} />
-            ))}
-          </div>
+          <ProductGridWithDynamicLayout products={products} productsLoading={productsLoading} />
+        
         ) : (
           <div className="text-center py-12">
             <div className="text-gray-400 mb-4">
@@ -455,24 +545,68 @@ const ProductCardSkeleton = () => (
 
 // Highly Optimized Product Grid Component - only re-renders when products array changes
 const ProductGrid = React.memo(({ products, loading }) => {
-  const gridCols = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3";
   const standardSkeletonCount = 6;
+  const isDesktop = useScreenSize();
+  
+  // Check if any products have filtered variants
+  const hasVariants = products.some(product => 
+    product.variants_filtered && product.variants && product.variants.length > 0
+  );
+
+  // Dynamic grid classes based on content type
+  const getGridCols = () => {
+    if (hasVariants) {
+      // When showing variants, limit to 2 per row
+      return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2";
+    } else {
+      // Regular product layout - 2 per row
+      return "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-2";
+    }
+  };
+
+  const gridCols = getGridCols();
 
   // Memoize the product cards to prevent re-rendering individual cards
   const productCards = React.useMemo(() => {
-    return products.map((product, index) => (
-      <div 
-        key={product.product_id || product.id}
-        className={`opacity-0 animate-fade-in ${loading ? 'animate-pulse' : ''}`}
-        style={{ 
-          animationDelay: `${index * 0.1}s`,
-          animationFillMode: 'forwards'
-        }}
-      >
-        <ProductCard product={product} />
-      </div>
-    ));
-  }, [products, loading]);
+    let cardIndex = 0;
+    
+    return products.flatMap((product) => {
+      // If product has filtered variants, show each variant as a separate card
+      if (product.variants_filtered && product.variants && product.variants.length > 0) {
+        // Show all variants - layout will be controlled by CSS grid
+        return product.variants.map((variant) => (
+          <div 
+            key={`${product.product_id}-${variant.variant_id || variant.id}`}
+            className={`opacity-0 animate-fade-in ${loading ? 'animate-pulse' : ''}`}
+            style={{ 
+              animationDelay: `${cardIndex++ * 0.1}s`,
+              animationFillMode: 'forwards'
+            }}
+          >
+            <Suspense fallback={<ProductCardSkeleton />}>
+              <VariantCard product={product} variant={variant} />
+            </Suspense>
+          </div>
+        ));
+      } else {
+        // Show regular product card
+        return (
+          <div 
+            key={product.product_id || product.id}
+            className={`opacity-0 animate-fade-in ${loading ? 'animate-pulse' : ''}`}
+            style={{ 
+              animationDelay: `${cardIndex++ * 0.1}s`,
+              animationFillMode: 'forwards'
+            }}
+          >
+            <Suspense fallback={<ProductCardSkeleton />}>
+              <ProductCard product={product} />
+            </Suspense>
+          </div>
+        );
+      }
+    });
+  }, [products, loading, isDesktop, hasVariants]);
 
   // Memoize skeleton cards to prevent unnecessary re-renders
   const skeletonCards = React.useMemo(() => {
