@@ -4,10 +4,7 @@ import { TrendingUp, Star, ShoppingBag, Users, Award, Truck } from 'lucide-react
 import ProductCard from '../components/ProductCard';
 import CategoryCard from '../components/CategoryCard';
 import HomeBannerCrousel from '../components/common/HomeBannerCrousel';
-import { Swiper, SwiperSlide } from 'swiper/react';
-import { FreeMode } from 'swiper/modules';
-import 'swiper/css';
-import 'swiper/css/free-mode';
+// Use native overflow-x scrolling for a simple, responsive category row
 
 const Home = () => {
   const [products, setProducts] = useState([]);
@@ -123,38 +120,22 @@ const Home = () => {
             </div>
             
             <div className="relative">
-              <Swiper
-                modules={[FreeMode]}
-                spaceBetween={16}
-                slidesPerView={1.5}
-                freeMode={true}
-                className="!overflow-visible"
-                breakpoints={{
-                  480: {
-                    slidesPerView: 2.5,
-                    spaceBetween: 16,
-                  },
-                  768: {
-                    slidesPerView: 3.5,
-                    spaceBetween: 16,
-                  },
-                  1024: {
-                    slidesPerView: 4.5,
-                    spaceBetween: 20,
-                  },
-                  1280: {
-                    slidesPerView: 5.5,
-                    spaceBetween: 24,
-                  },
-                }}
-              >
-                {categories.map(category => (
-                  <SwiperSlide key={category.category_id || category.id} style={{ width: 192, flexShrink: 0 }}>
-                    <CategoryCard category={category} />
-                  </SwiperSlide>
-                ))}
-              </Swiper>
+              {/* Native horizontal scroll with snap for a clean, responsive layout */}
+              <div className="overflow-x-auto no-scrollbar -mx-2 px-2" style={{ WebkitOverflowScrolling: 'touch' }}>
+                <div className="flex gap-4 items-start snap-x snap-mandatory">
+                  {categories.map(category => (
+                    <div key={category.category_id || category.id} className="snap-start flex-shrink-0 w-44 sm:w-48 md:w-56">
+                      <CategoryCard category={category} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* subtle gradient to indicate more items on the right */}
               <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-gray-50"></div>
+
+              {/* hide scrollbar for WebKit and set sensible defaults for others */}
+              <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}`}</style>
             </div>
           </section>
         )}
