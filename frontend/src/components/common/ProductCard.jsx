@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { API_BASE } from '../../api'
 
 const ProductCard = ({ product, viewMode = 'grid' }) => {
   const productId = product.product_id || product.id;
@@ -13,7 +14,7 @@ const ProductCard = ({ product, viewMode = 'grid' }) => {
   const imageUrl = productImage 
     ? (productImage.startsWith('http') 
         ? productImage 
-        : `${import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}${productImage.startsWith('/') ? productImage : `/${productImage}`}`)
+        : `${API_BASE}${productImage.startsWith('/') ? productImage : `/${productImage}`}`)
     : null;
 
   // Grid view (default)

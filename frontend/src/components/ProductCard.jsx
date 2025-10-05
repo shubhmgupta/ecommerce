@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext'
 // ...existing code...
 import { useNavigate } from 'react-router-dom'
+import { API_BASE } from '../api'
 
 // Custom hook for intersection observer
 const useIntersectionObserver = (options = {}) => {
@@ -42,7 +43,7 @@ const ProductCard = ({ product }) => {
   // Use intersection observer for lazy loading
   const [cardRef, isIntersecting, hasIntersected] = useIntersectionObserver();
 
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  const baseUrl = API_BASE
 
   const productImages = product.images && product.images.length > 0 
     ? (() => {

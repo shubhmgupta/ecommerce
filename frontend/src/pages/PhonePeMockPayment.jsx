@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
-import api from '../api'
+import api, { API_BASE } from '../api'
 
 const PhonePeMockPayment = () => {
   const { transactionId } = useParams()
@@ -13,7 +13,7 @@ const PhonePeMockPayment = () => {
   useEffect(() => {
     const fetchPaymentData = async () => {
       try {
-        const response = await fetch(`http://localhost:8000/api/payment/phonepe/mock/${transactionId}`)
+  const response = await fetch(`${API_BASE}/api/payment/phonepe/mock/${transactionId}`)
         const result = await response.json()
         
         if (result.success) {
@@ -40,7 +40,7 @@ const PhonePeMockPayment = () => {
     setProcessing(true)
     
     try {
-      const response = await fetch(`http://localhost:8000/api/payment/phonepe/mock/${transactionId}/simulate`, {
+  const response = await fetch(`${API_BASE}/api/payment/phonepe/mock/${transactionId}/simulate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

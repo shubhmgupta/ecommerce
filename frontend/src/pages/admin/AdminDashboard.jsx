@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle, XCircle, Clock, Package, DollarSign, TrendingUp, Calendar, MoreHorizontal, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { API_ROOT as API_BASE } from '../../api'
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -21,7 +22,7 @@ const AdminDashboard = () => {
   const fetchDashboardStats = async () => {
     try {
       // primary dashboard stats (AdminDashboardController::stats)
-      const res = await fetch('http://localhost:8000/api/admin/dashboard/stats', {
+  const res = await fetch(`${API_BASE}/admin/dashboard/stats`, {
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
       });
       if (!res.ok) throw new Error('Failed to load dashboard stats')
@@ -30,7 +31,7 @@ const AdminDashboard = () => {
       // system overview (has new_orders_today)
       let overview = {};
       try {
-        const oRes = await fetch('http://localhost:8000/api/admin/dashboard/overview', {
+  const oRes = await fetch(`${API_BASE}/admin/dashboard/overview`, {
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
         });
         if (oRes.ok) overview = await oRes.json();
@@ -39,7 +40,7 @@ const AdminDashboard = () => {
       // fetch categories and coupons counts (best-effort)
       let categoriesCount = null;
       try {
-        const cRes = await fetch('http://localhost:8000/api/admin/categories', { headers: { 'Authorization': `Bearer ${token}` } });
+  const cRes = await fetch(`${API_BASE}/admin/categories`, { headers: { 'Authorization': `Bearer ${token}` } });
         if (cRes.ok) {
           const cats = await cRes.json();
           categoriesCount = Array.isArray(cats) ? cats.length : (cats.data ? cats.data.length : null);
@@ -48,7 +49,7 @@ const AdminDashboard = () => {
 
       let couponsCount = null;
       try {
-        const cpRes = await fetch('http://localhost:8000/api/admin/coupons', { headers: { 'Authorization': `Bearer ${token}` } });
+  const cpRes = await fetch(`${API_BASE}/admin/coupons`, { headers: { 'Authorization': `Bearer ${token}` } });
         if (cpRes.ok) {
           const cps = await cpRes.json();
           couponsCount = Array.isArray(cps) ? cps.length : (cps.data ? cps.data.length : null);
@@ -91,7 +92,7 @@ const AdminDashboard = () => {
       setLoading(true);
   // request 10 items per page
   const perPage = 7;
-  let url = `http://localhost:8000/api/admin/orders?page=${page}&per_page=${perPage}`;
+  let url = `${API_BASE}/admin/orders?page=${page}&per_page=${perPage}`;
 
       if (selectedFilter !== 'all') {
         url += `&payment_status=${selectedFilter}`;
@@ -176,7 +177,7 @@ const AdminDashboard = () => {
 
   const updateOrderStatus = async (orderId, orderStatus, paymentStatus = null) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/admin/orders/${orderId}/status`, {
+  const response = await fetch(`${API_BASE}/admin/orders/${orderId}/status`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,

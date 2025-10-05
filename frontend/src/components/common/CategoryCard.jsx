@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { API_BASE } from '../../api'
 
 const CategoryCard = ({ category }) => {
   const categoryId = category.category_id || category.id;
@@ -10,7 +11,7 @@ const CategoryCard = ({ category }) => {
   const imageUrl = categoryImage 
     ? (categoryImage.startsWith('http') 
         ? categoryImage 
-        : `${import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'}${categoryImage.startsWith('/') ? categoryImage : `/${categoryImage}`}`)
+        : `${API_BASE}${categoryImage.startsWith('/') ? categoryImage : `/${categoryImage}`}`)
     : null;
 
   return (

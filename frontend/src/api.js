@@ -1,4 +1,14 @@
-const API_BASE = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+const RAW_API_URL = import.meta.env.VITE_API_URL || '';
+// Normalize incoming VITE_API_URL so callers can provide either the host or a path.
+// Accepts: https://api.sbngiem.com, https://api.sbngiem.com/, https://api.sbngiem.com/api, https://api.sbngiem.com/api/public
+// Produces API_BASE like: https://api.sbngiem.com
+const API_BASE = String(RAW_API_URL).replace(/\/+$/,'').replace(/\/api(\/public)?$/i, '')
+// API_ROOT is the authoritative prefix used by request() when building URLs.
+// On local development servers (localhost/127.0.0.1) Laravel's built-in server serves the public folder
+// at the root so the API lives under '/api'. For most shared hosts the Laravel public folder may be
+// exposed under a '/public' path, so we default to '/api/public' for non-local hosts.
+const isLocalHost = /localhost|127\.0\.0\.1/.test(API_BASE)
+const API_ROOT = API_BASE + '/public/api'
 
 // Simple in-memory cache with TTL to avoid repeated network roundtrips
 const _cache = new Map()
@@ -31,9 +41,13 @@ function getSessionId(){
 }
 
 async function request(path, opts = {}) {
-  const url = API_BASE + path
+  // build request URL against the canonical API root (API_ROOT)
+  // path is expected to start with '/'
+  const url = (path && path.startsWith('/')) ? (API_ROOT + path) : (API_ROOT + '/' + path)
   opts = opts || {}
   opts.headers = opts.headers || {}
+  // Send cookies/credentials to the API by default. Callers can override by passing opts.credentials.
+  if (typeof opts.credentials === 'undefined') opts.credentials = 'include'
   // Ensure backend returns JSON for API errors (avoids HTML redirect pages from auth middleware)
   if (!opts.headers['Accept'] && !opts.headers['accept']) {
     opts.headers['Accept'] = 'application/json'
@@ -154,6 +168,9 @@ async function request(path, opts = {}) {
 
 // export request so other modules can call it directly for admin actions
 export { request }
+
+// Export API root constants so other modules can build full URLs reliably
+export { API_BASE, API_ROOT }
 
 export const productsList = async (queryString = '', opts = {}) => {
   const url = queryString ? `/products?${queryString}` : '/products'

@@ -4,6 +4,7 @@ import { TrendingUp, Star, ShoppingBag, Users, Award, Truck } from 'lucide-react
 import ProductCard from '../components/ProductCard';
 import CategoryCard from '../components/CategoryCard';
 import HomeBannerCrousel from '../components/common/HomeBannerCrousel';
+import { API_BASE, productsList, getCategories } from '../api'
 // Use native overflow-x scrolling for a simple, responsive category row
 
 const Home = () => {
@@ -14,8 +15,6 @@ const Home = () => {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [error, setError] = useState(null);
   
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
   useEffect(() => {
     fetchProducts();
     fetchCategories();
@@ -23,58 +22,31 @@ const Home = () => {
 
   const fetchProducts = async () => {
     try {
-      const response = await fetch(`${baseUrl}/api/products?limit=8`);
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      const data = await response.json();
-      
-      // Handle different response structures
-      let productsArray = [];
-      if (Array.isArray(data)) {
-        productsArray = data;
-      } else if (data.products && Array.isArray(data.products)) {
-        productsArray = data.products;
-      } else if (data.data && Array.isArray(data.data)) {
-        productsArray = data.data;
-      }
-      
-      setProducts(productsArray);
-      setFeaturedProducts(productsArray.slice(0, 8));
+      const data = await productsList('limit=8')
+      // productsList normalizes payloads and returns the array
+      const productsArray = Array.isArray(data) ? data : (data?.products || data?.data || [])
+      setProducts(productsArray)
+      setFeaturedProducts(productsArray.slice(0, 8))
     } catch (error) {
-      console.error('Error fetching products:', error);
-      setError('Failed to fetch products');
+      console.error('Error fetching products:', error)
+      setError('Failed to fetch products')
     } finally {
-      setLoadingProducts(false);
+      setLoadingProducts(false)
     }
-  };
+  }
 
   const fetchCategories = async () => {
     try {
-      const response = await fetch(`${baseUrl}/api/categories`);
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      const data = await response.json();
-      
-      // Handle different response structures
-      let categoriesArray = [];
-      if (Array.isArray(data)) {
-        categoriesArray = data;
-      } else if (data.categories && Array.isArray(data.categories)) {
-        categoriesArray = data.categories;
-      } else if (data.data && Array.isArray(data.data)) {
-        categoriesArray = data.data;
-      }
-      
-      setCategories(categoriesArray);
+      const data = await getCategories()
+      const categoriesArray = Array.isArray(data) ? data : (data?.categories || data?.data || [])
+      setCategories(categoriesArray)
     } catch (error) {
-      console.error('Error fetching categories:', error);
-      setError('Failed to fetch categories');
+      console.error('Error fetching categories:', error)
+      setError('Failed to fetch categories')
     } finally {
-      setLoadingCategories(false);
+      setLoadingCategories(false)
     }
-  };
+  }
 
   if (error) {
     return (

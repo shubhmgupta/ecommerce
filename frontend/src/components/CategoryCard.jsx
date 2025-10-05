@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag, Package } from 'lucide-react';
+import { API_BASE } from '../api'
 
 const CategoryCard = ({ category }) => {
   const [imageError, setImageError] = useState(false);
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  const baseUrl = API_BASE
   
   const handleImageError = () => {
     setImageError(true);

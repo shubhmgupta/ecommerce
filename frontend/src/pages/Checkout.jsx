@@ -6,6 +6,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { Truck, Loader, ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
+import { API_BASE } from '../api'
 
 export default function Checkout(){
   const { cart, refresh } = useCart()
@@ -62,7 +63,7 @@ export default function Checkout(){
   // Small helper: resolve image url (prefix API base if relative)
   const resolveImageUrl = (item) => {
     try{
-      const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+      const baseUrl = API_BASE
       const img = (item.product && item.product.images && item.product.images[0] && (item.product.images[0].image_url || item.product.images[0].url)) || item.product_image || item.image || ''
       if (!img) return ''
       if (/^https?:\/\//i.test(img)) return img
@@ -300,7 +301,7 @@ export default function Checkout(){
       handler: async function (response) {
         try {
           // Payment successful, verify on backend
-          const verifyResponse = await fetch('http://localhost:8000/api/payment/verify/razorpay', {
+          const verifyResponse = await fetch(`${API_BASE}/api/payment/verify/razorpay`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

@@ -5,6 +5,7 @@ import Breadcrumb from '../components/Breadcrumb'
 import { useState, useEffect, useRef } from 'react'
 import { Trash2, Plus, Minus, Truck, Shield, RotateCcw, Phone, Tag, ArrowLeft, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { API_BASE } from '../api'
 
 // Skeleton Components
 const CartItemSkeleton = () => (
@@ -833,7 +834,7 @@ export default function Cart() {
                           )}
                           <img 
                             src={(function(){
-                              const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+                              const baseUrl = API_BASE
                               const url = resolveImageUrl(item) || ''
                               if (!url) return `${baseUrl}/uploads/products/placeholder_100.jpg`
                               if (/^https?:\/\//i.test(url)) return url
@@ -844,7 +845,7 @@ export default function Cart() {
                             className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-lg border border-gray-200"
                             onError={(e) => {
                               try{ 
-                                const baseUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+                                const baseUrl = API_BASE
                                 e.target.src = `${baseUrl}/uploads/products/placeholder_100.jpg` 
                               }catch(_){}
                             }}

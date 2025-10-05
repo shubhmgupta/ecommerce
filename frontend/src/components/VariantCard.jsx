@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Star, Heart, ShoppingCart, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { API_BASE } from '../api'
 
 // Custom hook for intersection observer
 const useIntersectionObserver = (options = {}) => {
@@ -43,7 +44,7 @@ const VariantCard = ({ product, variant }) => {
   const { cart, refresh, addItemOptimistic, removeItemOptimistic } = useCart();
   const navigate = useNavigate();
 
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  const baseUrl = API_BASE
 
   const formatPrice = (price) => {
     const n = Number(price);

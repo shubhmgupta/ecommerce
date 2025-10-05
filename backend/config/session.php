@@ -168,7 +168,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Whether the session cookie should only be sent over HTTPS.
+    // Default to true in production (APP_ENV=production) unless explicitly overridden.
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------
@@ -196,6 +198,7 @@ return [
     |
     */
 
-    'same_site' => 'lax',
+    // Allow overriding SameSite via environment (recommended 'none' when using cross-site cookies)
+    'same_site' => env('SESSION_SAME_SITE', 'lax'),
 
 ];

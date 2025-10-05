@@ -19,7 +19,13 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => ['*'],
+    // Explicitly allow local dev and your frontend host. Replace or add other origins as needed.
+    'allowed_origins' => [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'https://sbngiem.com',
+        'https://www.sbngiem.com',
+    ],
 
     'allowed_origins_patterns' => [],
 
@@ -29,6 +35,7 @@ return [
 
     'max_age' => 0,
 
-    'supports_credentials' => false,
+    // We need credentials enabled so cookies (Sanctum) are sent cross-site
+    'supports_credentials' => true,
 
 ];

@@ -80,10 +80,7 @@ export default function Navbar() {
             {/* Logo */}
             <div className="flex items-center">
               <Link to="/" className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">AV</span>
-                </div>
-                <span className="text-xl font-bold text-gray-900 hidden sm:block">Anpurna Vision</span>
+                <span className="text-xl font-bold text-gray-900 hidden sm:block">DesiMart</span>
               </Link>
             </div>
 
@@ -224,9 +221,9 @@ export default function Navbar() {
             <div className="flex items-center justify-between p-4 border-b border-gray-100">
               <Link to="/" onClick={closeMobileMenu} className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">AV</span>
+                  <span className="text-white font-bold text-sm">DM</span>
                 </div>
-                <span className="text-xl font-bold text-gray-900">Anpurna Vision</span>
+                <span className="text-xl font-bold text-gray-900">DesiMart</span>
               </Link>
               <button
                 onClick={closeMobileMenu}

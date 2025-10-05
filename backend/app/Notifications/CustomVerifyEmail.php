@@ -17,7 +17,8 @@ class CustomVerifyEmail extends VerifyEmailBase
      */
     protected function verificationUrl($notifiable)
     {
-        $url = URL::temporarySignedRoute(
+        // Generate the signed backend URL (auth verification route) and extract the query string
+        $signedBackendUrl = URL::temporarySignedRoute(
             'verification.verify',
             Carbon::now()->addMinutes(Config::get('auth.verification.expire', 60)),
             [
@@ -26,24 +27,20 @@ class CustomVerifyEmail extends VerifyEmailBase
             ]
         );
 
-        // Convert backend URL to frontend URL
-        $frontendUrl = config('app.frontend_url', 'http://localhost:5174');
-        $backendUrl = config('app.url', 'http://localhost:8000');
-        
-        // Extract the path and query parameters from the backend URL
-        $parsedUrl = parse_url($url);
-        $path = $parsedUrl['path'] ?? '';
-        $query = $parsedUrl['query'] ?? '';
-        
-        // Remove /api/ prefix and get the verification path
-        $verificationPath = str_replace('/api/email/verify/', '', $path);
-        
-        // Build the frontend URL
-        $frontendVerificationUrl = $frontendUrl . '/email/verify/' . $verificationPath;
-        if ($query) {
+        $query = parse_url($signedBackendUrl, PHP_URL_QUERY) ?: '';
+
+        // Use configured frontend URL (env APP_FRONTEND_URL or app.frontend_url); ensure no trailing slash
+        $frontend = rtrim(config('app.frontend_url', env('APP_FRONTEND_URL', 'http://localhost:5173')), '/');
+
+        // Compose clean frontend verification path using the notifiable id and hash
+        $id = $notifiable->getKey();
+        $hash = sha1($notifiable->getEmailForVerification());
+
+        $frontendVerificationUrl = $frontend . '/email/verify/' . rawurlencode($id) . '/' . rawurlencode($hash);
+        if ($query !== '') {
             $frontendVerificationUrl .= '?' . $query;
         }
-        
+
         return $frontendVerificationUrl;
     }
 

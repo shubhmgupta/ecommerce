@@ -5,6 +5,7 @@ import ProductCard from '../components/ProductCard';
 import CategoryCard from '../components/CategoryCard';
 const VariantCard = React.lazy(() => import('../components/VariantCard'));
 import * as api from '../api';
+import { API_BASE } from '../api'
 
 // ProductCardSkeleton component for loading states
 const ProductCardSkeleton = () => (
@@ -426,7 +427,7 @@ const CategoryDetail = () => {
   const [debouncedPriceRange, setDebouncedPriceRange] = useState(priceRange);
   const [productsLoading, setProductsLoading] = useState(false);
 
-  const baseUrl = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://localhost:8000';
+  const baseUrl = API_BASE
 
   // Inject CSS styles for the unified dual range slider
   useEffect(() => {
