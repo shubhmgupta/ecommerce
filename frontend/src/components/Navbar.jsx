@@ -40,7 +40,8 @@ export default function Navbar() {
 
   const userMenuLinks = isAdmin 
     ? [
-      {to:'admin/payment-options',label:'Payment Settings'}
+      {to:'admin/payment-options',label:'Payment Settings'},
+      {to:'admin/banners',label:'Banners Settings'}
 
     ]
     : [

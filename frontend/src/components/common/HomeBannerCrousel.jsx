@@ -23,7 +23,14 @@ const HomeBannerCrousel = () => {
     const load = async () => {
       try {
         const data = await getBanners()
-        if (mounted) setBanners(Array.isArray(data) ? data : (data || []))
+        const list = Array.isArray(data) ? data : (data || [])
+        // normalize fields so components can rely on snake_case names
+        const normalized = list.map(b => ({
+          ...b,
+          button_text: b.button_text || b.buttonText || '',
+          show_button: typeof b.show_button !== 'undefined' ? b.show_button : (typeof b.showButton !== 'undefined' ? b.showButton : true),
+        }))
+        if (mounted) setBanners(normalized)
       } catch (e) {
         console.error('Failed to load banners', e)
       } finally {

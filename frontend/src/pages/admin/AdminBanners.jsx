@@ -3,6 +3,19 @@ import { Plus, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import * as api from '../../api'
 
+const BannerList = React.lazy(() => import('../../components/admin/Banners/BannerList'))
+const BannerForm = React.lazy(() => import('../../components/admin/Banners/BannerForm'))
+
+function ListSkeleton(){
+  return (
+    <div className="bg-white rounded shadow p-4">
+      <div className="h-6 bg-gray-200 rounded mb-2 animate-pulse" />
+      <div className="h-6 bg-gray-200 rounded mb-2 animate-pulse" />
+      <div className="h-6 bg-gray-200 rounded mb-2 animate-pulse" />
+    </div>
+  )
+}
+
 export default function AdminBanners(){
   const [banners, setBanners] = useState([])
   const [loading, setLoading] = useState(true)
@@ -13,9 +26,16 @@ export default function AdminBanners(){
   const load = async () => {
     setLoading(true)
     try{
-      const res = await api.getBanners()
+      // Force a fresh fetch to avoid cached results so changes (button text/show_button) appear immediately
+      const res = await api.getBanners({ force: true })
       const data = (res && res.data) ? res.data : res
-      setBanners(data || [])
+      const list = Array.isArray(data) ? data : (data || [])
+      const normalized = list.map(b => ({
+        ...b,
+        button_text: b.button_text || b.buttonText || '',
+        show_button: typeof b.show_button !== 'undefined' ? b.show_button : (typeof b.showButton !== 'undefined' ? b.showButton : true),
+      }))
+      setBanners(normalized)
     }catch(e){
       console.error('Failed to load banners', e)
       toast.error('Failed to load banners')
@@ -56,7 +76,7 @@ export default function AdminBanners(){
     }catch(e){ console.error(e); toast.error('Save failed') }
   }
 
-  if (loading) return <div className="p-6">Loading banners...</div>
+  if (loading) return <div className="p-6"><ListSkeleton /></div>
 
   return (
     <div className="p-6">
@@ -71,43 +91,17 @@ export default function AdminBanners(){
         </div>
       </div>
 
-      <div className="bg-white rounded shadow p-4">
-        {banners.length === 0 ? (
-          <div>No banners yet</div>
-        ) : (
-          <table className="w-full text-left table-auto">
-            <thead>
-              <tr>
-                <th className="p-2">#</th>
-                <th className="p-2">Title</th>
-                <th className="p-2">Image</th>
-                <th className="p-2">Active</th>
-                <th className="p-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {banners.map((b, i) => (
-                <tr key={b.id} className="border-t">
-                  <td className="p-2 align-top">{i+1}</td>
-                  <td className="p-2">{b.title}</td>
-                  <td className="p-2"><img src={b.image_url} alt={b.title} className="h-12 object-cover" /></td>
-                  <td className="p-2">{b.is_active ? 'Yes' : 'No'}</td>
-                  <td className="p-2">
-                    <button onClick={() => handleEdit(b)} className="mr-2 px-2 py-1 border rounded">Edit</button>
-                    <button onClick={() => handleDelete(b)} className="px-2 py-1 border rounded">Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <Suspense fallback={<ListSkeleton />}>
+        <BannerList banners={banners} onEdit={handleEdit} onDelete={handleDelete} />
+      </Suspense>
 
       {showForm && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md">
             <h3 className="text-lg font-semibold mb-4">{editing ? 'Edit Banner' : 'Add Banner'}</h3>
-            <BannerForm banner={editing} onCancel={() => { setShowForm(false); setEditing(null) }} onSave={handleSave} />
+            <Suspense fallback={<div>Loading form...</div>}>
+              <BannerForm banner={editing} onCancel={() => { setShowForm(false); setEditing(null) }} onSave={handleSave} />
+            </Suspense>
           </div>
         </div>
       )}
@@ -115,76 +109,4 @@ export default function AdminBanners(){
   )
 }
 
-function BannerForm({ banner, onCancel, onSave }){
-  const [form, setForm] = useState({ title: '', subtitle: '', image_url: '', link: '', is_active: true, sort_order: 0, show_title: true, show_subtitle: true })
-  const [file, setFile] = useState(null)
-  const [preview, setPreview] = useState('')
-
-  useEffect(() => {
-    if (banner) {
-      setForm({ ...banner, show_title: banner.show_title ?? true, show_subtitle: banner.show_subtitle ?? true })
-      setPreview(banner?.image_url || '')
-    }
-  }, [banner])
-
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target
-    setForm(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }))
-  }
-
-  const handleFile = (e) => {
-    const f = e.target.files && e.target.files[0]
-    if (f) {
-      setFile(f)
-      const reader = new FileReader()
-      reader.onload = (ev) => setPreview(ev.target.result)
-      reader.readAsDataURL(f)
-    }
-  }
-
-  const submit = async (e) => {
-    e.preventDefault()
-    // If there's a file, submit as FormData
-    if (file) {
-      const fd = new FormData()
-      Object.keys(form).forEach(k => { if (typeof form[k] !== 'undefined') fd.append(k, form[k]) })
-      fd.append('image', file)
-      return onSave(fd)
-    }
-    return onSave(form)
-  }
-
-  return (
-    <form onSubmit={submit} encType="multipart/form-data">
-      <div className="mb-3">
-        <label className="block text-sm font-medium mb-1">Title</label>
-        <input name="title" value={form.title || ''} onChange={handleChange} className="w-full border rounded px-3 py-2" />
-        <label className="inline-flex items-center gap-2 mt-2"><input type="checkbox" name="show_title" checked={!!form.show_title} onChange={handleChange} /> Display title</label>
-      </div>
-      <div className="mb-3">
-        <label className="block text-sm font-medium mb-1">Subtitle</label>
-        <input name="subtitle" value={form.subtitle || ''} onChange={handleChange} className="w-full border rounded px-3 py-2" />
-        <label className="inline-flex items-center gap-2 mt-2"><input type="checkbox" name="show_subtitle" checked={!!form.show_subtitle} onChange={handleChange} /> Display subtitle</label>
-      </div>
-      <div className="mb-3">
-        <label className="block text-sm font-medium mb-1">Image (upload from PC)</label>
-        <input type="file" accept="image/*" onChange={handleFile} className="w-full" />
-        <div className="mt-2">Or provide an external image URL</div>
-        <input name="image_url" value={form.image_url || ''} onChange={handleChange} className="w-full border rounded px-3 py-2 mt-2" />
-        {preview ? <img src={preview} alt="preview" className="mt-3 h-32 object-cover" /> : null}
-      </div>
-      <div className="mb-3">
-        <label className="block text-sm font-medium mb-1">Link</label>
-        <input name="link" value={form.link || ''} onChange={handleChange} className="w-full border rounded px-3 py-2" />
-      </div>
-      <div className="mb-3 flex items-center gap-3">
-        <label className="flex items-center gap-2"><input type="checkbox" name="is_active" checked={!!form.is_active} onChange={handleChange} /> Active</label>
-        <label className="flex items-center gap-2">Sort order: <input type="number" name="sort_order" value={form.sort_order || 0} onChange={handleChange} className="w-20 ml-2 border rounded px-2 py-1" /></label>
-      </div>
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="px-4 py-2 border rounded">Cancel</button>
-        <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded">Save</button>
-      </div>
-    </form>
-  )
-}
+// BannerForm is lazy-loaded from components/admin/Banners/BannerForm

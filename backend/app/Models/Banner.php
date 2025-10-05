@@ -11,13 +11,14 @@ class Banner extends Model
     // Use plural table name 'banners' and default primary key 'id'
     protected $table = 'banners';
     protected $primaryKey = 'id';
-    protected $fillable = ['title','subtitle','image_url','link','is_active','sort_order','show_title','show_subtitle'];
+    protected $fillable = ['title','subtitle','image_url','link','button_text','show_button','is_active','sort_order','show_title','show_subtitle'];
     public $timestamps = true;
 
     protected $casts = [
-        'is_active' => 'boolean',
-        'show_title' => 'boolean',
-        'show_subtitle' => 'boolean',
+    'is_active' => 'boolean',
+    'show_button' => 'boolean',
+    'show_title' => 'boolean',
+    'show_subtitle' => 'boolean',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
     ];

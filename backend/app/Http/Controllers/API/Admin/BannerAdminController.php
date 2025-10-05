@@ -26,6 +26,8 @@ class BannerAdminController extends Controller
             'image' => 'sometimes|file|image|max:5120', // optional image upload
             'image_url' => 'nullable|string',
             'link' => 'nullable|string',
+            'button_text' => 'nullable|string|max:255',
+            'show_button' => 'sometimes|in:0,1,true,false,on,off',
             // Accept common boolean representations from FormData (0/1/true/false/on/off)
             'is_active' => 'sometimes|in:0,1,true,false,on,off',
             'sort_order' => 'nullable|integer',
@@ -37,9 +39,9 @@ class BannerAdminController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $data = $request->only(['title','subtitle','image_url','link','is_active','sort_order','show_title','show_subtitle']);
+    $data = $request->only(['title','subtitle','image_url','link','button_text','show_button','is_active','sort_order','show_title','show_subtitle']);
         // Coerce boolean-like strings into real booleans
-        foreach (['is_active','show_title','show_subtitle'] as $key) {
+        foreach (['is_active','show_title','show_subtitle','show_button'] as $key) {
             if ($request->has($key)) {
                 $val = $request->input($key);
                 // filter_var handles 'true','false','1','0','on','off'
@@ -88,6 +90,8 @@ class BannerAdminController extends Controller
             'image' => 'sometimes|file|image|max:5120',
             'image_url' => 'sometimes|required|string',
             'link' => 'nullable|string',
+            'button_text' => 'nullable|string|max:255',
+            'show_button' => 'sometimes|in:0,1,true,false,on,off',
             'is_active' => 'sometimes|in:0,1,true,false,on,off',
             'sort_order' => 'integer',
             'show_title' => 'sometimes|in:0,1,true,false,on,off',
@@ -98,9 +102,9 @@ class BannerAdminController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $data = $request->only(['title','subtitle','image_url','link','is_active','sort_order','show_title','show_subtitle']);
+    $data = $request->only(['title','subtitle','image_url','link','button_text','show_button','is_active','sort_order','show_title','show_subtitle']);
         // Coerce boolean-like strings into real booleans
-        foreach (['is_active','show_title','show_subtitle'] as $key) {
+        foreach (['is_active','show_title','show_subtitle','show_button'] as $key) {
             if ($request->has($key)) {
                 $val = $request->input($key);
                 $bool = filter_var($val, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
