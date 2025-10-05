@@ -16,6 +16,7 @@ const HomeBannerCrousel = () => {
   const [isAutoPlaying, setIsAutoPlaying] = useState(true);
 
   const [banners, setBanners] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     let mounted = true
@@ -25,6 +26,8 @@ const HomeBannerCrousel = () => {
         if (mounted) setBanners(Array.isArray(data) ? data : (data || []))
       } catch (e) {
         console.error('Failed to load banners', e)
+      } finally {
+        if (mounted) setIsLoading(false)
       }
     }
     load()
@@ -59,6 +62,21 @@ const HomeBannerCrousel = () => {
     setIsAutoPlaying(false);
     setTimeout(() => setIsAutoPlaying(true), 10000);
   };
+
+  if (isLoading) {
+    // show 3 skeleton slides while loading
+    return (
+      <div className="relative w-full h-64 sm:h-80 lg:h-96 mb-8 rounded-xl overflow-hidden shadow-lg">
+        <div className="flex h-full">
+          {[0,1,2].map(i => (
+            <div key={i} className="w-full h-full flex-shrink-0">
+              <SkeletonSlide />
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   if (!banners || banners.length === 0) return null;
 
