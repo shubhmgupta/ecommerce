@@ -1,4 +1,5 @@
 import React from 'react'
+import Button from './Button'
 
 export default function BannerSlide({ banner }){
   // banner expected shape: { id, image_url|image, title, subtitle, link|buttonLink, show_title, show_subtitle, buttonText/button_text }
@@ -42,7 +43,7 @@ export default function BannerSlide({ banner }){
             <p className="text-sm sm:text-base lg:text-lg mb-4 opacity-90">{banner.subtitle}</p>
           )}
           {(banner.show_button ?? true) && href && href !== '#' && (
-            <a href={href} className="inline-block px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-colors duration-300">{buttonText}</a>
+            <Button href={href} variant="primary" size="md">{buttonText}</Button>
           )}
         </div>
       </div>

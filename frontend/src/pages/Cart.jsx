@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Trash2, Plus, Minus, Truck, Shield, RotateCcw, Phone, Tag, ArrowLeft, Loader } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { API_BASE } from '../api'
+import Button from '../components/common/Button'
 
 // Skeleton Components
 const CartItemSkeleton = () => (
@@ -757,13 +758,10 @@ export default function Cart() {
               Looks like you haven't added anything to your cart yet. Start shopping to discover amazing products!
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link 
-                to="/products" 
-                className="inline-flex items-center justify-center px-8 py-3 bg-indigo-600 text-white font-medium rounded-lg hover:bg-indigo-700 transition-colors shadow-sm"
-              >
+              <Button href="/products" className="inline-flex items-center justify-center px-8 py-3"> 
                 <ArrowLeft size={20} className="mr-2" />
                 Continue Shopping
-              </Link>
+              </Button>
               <Link 
                 to="/categories" 
                 className="inline-flex items-center justify-center px-8 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 transition-colors"
@@ -857,7 +855,7 @@ export default function Cart() {
                       <div className="flex-grow min-w-0">
                         <Link 
                           to={`/products/${getProductSlug(item)}`}
-                          className="block font-semibold text-lg text-gray-900 hover:text-indigo-600 transition-colors mb-1 line-clamp-2"
+                          className="block font-semibold text-lg text-gray-900 hover:text-orange-600 transition-colors mb-1 line-clamp-2"
                         >
                           {getProductTitle(item)}
                         </Link>
@@ -954,7 +952,7 @@ export default function Cart() {
                             disabled={qtyUpdatingItems.has(group.key) || displayQty <= 1}
                             aria-label="Decrease quantity"
                             title="Decrease quantity"
-                            className="w-10 h-10 flex items-center justify-center bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                            className="w-10 h-10 flex items-center justify-center bg-white text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                           >
                             <Minus size={16} />
                           </button>
@@ -972,7 +970,7 @@ export default function Cart() {
                             disabled={qtyUpdatingItems.has(group.key) || (typeof getItemStock(item) !== 'undefined' && getItemStock(item) <= displayQty)}
                             aria-label="Increase quantity"
                             title="Increase quantity"
-                            className="w-10 h-10 flex items-center justify-center bg-white text-indigo-600 hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                            className="w-10 h-10 flex items-center justify-center bg-white text-orange-600 hover:bg-orange-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                           >
                             <Plus size={16} />
                           </button>

@@ -1,4 +1,5 @@
 import React from 'react'
+import Button from '../../common/Button'
 
 export default function BannerList({ banners = [], onEdit, onDelete }){
   return (
@@ -48,8 +49,8 @@ export default function BannerList({ banners = [], onEdit, onDelete }){
                 <td className="p-2 align-top">{typeof b.sort_order !== 'undefined' ? b.sort_order : '-'}</td>
                 
                 <td className="p-2 align-top">
-                  <button onClick={() => onEdit(b)} className="mr-2 px-2 py-1 border rounded">Edit</button>
-                  <button onClick={() => onDelete(b)} className="px-2 py-1 border rounded">Delete</button>
+                  <Button variant="primary" size="sm" onClick={() => onEdit(b)} className="mr-2">Edit</Button>
+                  <Button variant="danger" size="sm" onClick={() => onDelete(b)}>Delete</Button>
                 </td>
               </tr>
             ))}

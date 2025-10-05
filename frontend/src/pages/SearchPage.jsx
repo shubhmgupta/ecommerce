@@ -4,6 +4,7 @@ import { Search, Package, Tag } from 'lucide-react'
 import { request } from '../api'
 import ProductCard from '../components/ProductCard'
 import CategoryCard from '../components/CategoryCard'
+import Button from '../components/common/Button'
 
 export default function SearchPage() {
   const [searchParams] = useSearchParams()
@@ -84,10 +85,10 @@ export default function SearchPage() {
                 {/* Categories Section */}
                 {results.categories.length > 0 && (
                   <div className="bg-white rounded-xl shadow-sm p-6">
-                    <h3 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
-                      <Tag className="w-6 h-6 mr-3 text-indigo-600" />
-                      Categories ({results.categories.length})
-                    </h3>
+                      <h3 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
+                        <Tag className="w-6 h-6 mr-3 text-orange-600" />
+                        Categories ({results.categories.length})
+                      </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                       {results.categories.map((category) => (
                         <CategoryCard key={category.id} category={category} />
@@ -100,7 +101,7 @@ export default function SearchPage() {
                 {results.products.length > 0 && (
                   <div className="bg-white rounded-xl shadow-sm p-6">
                     <h3 className="text-xl font-semibold text-gray-900 mb-6 flex items-center">
-                      <Package className="w-6 h-6 mr-3 text-indigo-600" />
+                      <Package className="w-6 h-6 mr-3 text-orange-600" />
                       Products ({results.products.length})
                     </h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -121,12 +122,7 @@ export default function SearchPage() {
                     <p className="text-gray-600 mb-6">
                       We couldn't find anything matching "{query}". Try different keywords or check your spelling.
                     </p>
-                    <Link
-                      to="/search"
-                      className="inline-block px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-                    >
-                      Start New Search
-                    </Link>
+                    <Button href="/search" className="inline-block px-6 py-2">Start New Search</Button>
                   </div>
                 )}
               </div>
@@ -137,8 +133,8 @@ export default function SearchPage() {
         {/* Initial State */}
         {!query && (
           <div className="bg-white rounded-xl shadow-sm p-12 text-center">
-            <div className="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Search className="w-10 h-10 text-indigo-600" />
+            <div className="w-20 h-20 bg-orange-50 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Search className="w-10 h-10 text-orange-600" />
             </div>
             <h2 className="text-2xl font-semibold text-gray-900 mb-3">Find What You're Looking For</h2>
             <p className="text-gray-600 mb-8">Search through our products and categories to discover exactly what you need</p>

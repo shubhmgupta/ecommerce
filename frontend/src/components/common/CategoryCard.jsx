@@ -42,7 +42,7 @@ const CategoryCard = ({ category }) => {
         </div>
       </div>
       <div className="p-4">
-        <h3 className="font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors truncate">
+        <h3 className="font-semibold text-gray-900 group-hover:text-orange-600 transition-colors truncate">
           {categoryName}
         </h3>
       </div>

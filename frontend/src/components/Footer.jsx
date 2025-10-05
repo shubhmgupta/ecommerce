@@ -48,10 +48,10 @@ const Footer = () => {
   };
 
   const socialLinks = [
-    { name: 'Facebook', icon: Facebook, href: '#', color: 'hover:text-blue-600' },
-    { name: 'Twitter', icon: Twitter, href: '#', color: 'hover:text-blue-400' },
+    { name: 'Facebook', icon: Facebook, href: '#', color: 'hover:text-orange-600' },
+    { name: 'Twitter', icon: Twitter, href: '#', color: 'hover:text-orange-400' },
     { name: 'Instagram', icon: Instagram, href: '#', color: 'hover:text-pink-600' },
-    { name: 'LinkedIn', icon: Linkedin, href: '#', color: 'hover:text-blue-700' }
+    { name: 'LinkedIn', icon: Linkedin, href: '#', color: 'hover:text-orange-700' }
   ];
 
   const features = [
@@ -108,7 +108,7 @@ const Footer = () => {
           <div className="lg:col-span-2">
             <div className="mb-6">
               <Link to="/" className="text-2xl font-bold text-orange-500">
-                EcommStore
+                DesiMart
               </Link>
               <p className="mt-4 text-gray-400 text-sm leading-relaxed">
                 Your one-stop destination for quality products at unbeatable prices. 
@@ -122,16 +122,16 @@ const Footer = () => {
               <div className="flex items-center space-x-3">
                 <MapPin className="h-4 w-4 text-orange-500 flex-shrink-0" />
                 <span className="text-gray-400 text-sm">
-                  123 Commerce Street, Business District, NY 10001
+                  Rafiganj Road, Jajapur Goh Aurangabad Bihar India
                 </span>
               </div>
               <div className="flex items-center space-x-3">
                 <Phone className="h-4 w-4 text-orange-500 flex-shrink-0" />
-                <span className="text-gray-400 text-sm">+1 (555) 123-4567</span>
+                <span className="text-gray-400 text-sm">+919095758350</span>
               </div>
               <div className="flex items-center space-x-3">
                 <Mail className="h-4 w-4 text-orange-500 flex-shrink-0" />
-                <span className="text-gray-400 text-sm">support@ecommstore.com</span>
+                <span className="text-gray-400 text-sm">kshudhanshu249@gmail.com</span>
               </div>
             </div>
 
@@ -164,7 +164,7 @@ const Footer = () => {
                 <li key={index}>
                   <Link
                     to={link.href}
-                    className="text-gray-400 hover:text-white transition-colors duration-200 text-sm"
+                    className="text-gray-400 hover:text-orange-500 transition-colors duration-200 text-sm"
                   >
                     {link.name}
                   </Link>
@@ -243,7 +243,7 @@ const Footer = () => {
                 <Link
                   key={index}
                   to={link.href}
-                  className="text-gray-400 hover:text-white transition-colors duration-200 text-sm"
+                  className="text-gray-400 hover:text-orange-500 transition-colors duration-200 text-sm"
                 >
                   {link.name}
                 </Link>

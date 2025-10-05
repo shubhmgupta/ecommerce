@@ -534,7 +534,7 @@ export default function Checkout(){
           <div className="lg:col-span-2 bg-white rounded-xl shadow-sm p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-semibold">Shipping & Payment</h2>
-              <Link to="/cart" className="text-indigo-600 hover:underline flex items-center"><ArrowLeft size={16} className="mr-2"/> Back to cart</Link>
+              <Link to="/cart" className="text-orange-600 hover:underline flex items-center"><ArrowLeft size={16} className="mr-2"/> Back to cart</Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -2,6 +2,7 @@ import React, { useEffect, useState, Suspense } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import * as api from '../../api'
+import Button from '../../components/common/Button'
 
 const BannerList = React.lazy(() => import('../../components/admin/Banners/BannerList'))
 const BannerForm = React.lazy(() => import('../../components/admin/Banners/BannerForm'))
@@ -86,8 +87,8 @@ export default function AdminBanners(){
           <p className="text-gray-600 mt-1">{banners.length} banners</p>
         </div>
         <div className="flex gap-3">
-          <button onClick={handleRefresh} disabled={refreshing} className="px-3 py-2 border rounded">Refresh</button>
-          <button onClick={() => { setEditing(null); setShowForm(true) }} className="px-4 py-2 bg-blue-600 text-white rounded">Add Banner</button>
+          <Button onClick={handleRefresh} className="px-3 py-2" disabled={refreshing} variant="secondary">Refresh</Button>
+          <Button onClick={() => { setEditing(null); setShowForm(true) }} variant="primary">Add Banner</Button>
         </div>
       </div>
 

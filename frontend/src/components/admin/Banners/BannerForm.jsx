@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react'
 import * as api from '../../../api'
+import Button from '../../common/Button'
 
 export default function BannerForm({ banner, onCancel, onSave, loading = false }){
   const defaultForm = { title: '', subtitle: '', image_url: '', link: '', button_text: '', show_button: true, is_active: true, sort_order: 0, show_title: true, show_subtitle: true }
@@ -201,8 +202,8 @@ export default function BannerForm({ banner, onCancel, onSave, loading = false }
         <label className="flex items-center gap-2">Sort order: <input type="number" name="sort_order" value={form.sort_order || 0} onChange={handleChange} className="w-20 ml-2 border rounded px-2 py-1" /></label>
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className="px-4 py-2 border rounded">Cancel</button>
-        <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded">Save</button>
+        <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary">Save</Button>
       </div>
     </form>
   )

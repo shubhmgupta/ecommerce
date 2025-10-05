@@ -53,7 +53,7 @@ const ProductCard = ({ product, viewMode = 'grid' }) => {
         
         <div className="p-4">
           <Link to={`/products/${productSlug}`}>
-            <h3 className="font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors mb-2 line-clamp-2">
+            <h3 className="font-semibold text-gray-900 group-hover:text-orange-600 transition-colors mb-2 line-clamp-2">
               {productName}
             </h3>
           </Link>
@@ -63,16 +63,7 @@ const ProductCard = ({ product, viewMode = 'grid' }) => {
               ₹{Number(productPrice).toLocaleString()}
             </div>
             
-            <button
-              className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
-                isInStock 
-                  ? 'bg-indigo-600 text-white hover:bg-indigo-700' 
-                  : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-              }`}
-              disabled={!isInStock}
-            >
-              {isInStock ? 'Add to Cart' : 'Out of Stock'}
-            </button>
+            <Button className={`px-3 py-1 rounded text-sm font-medium ${isInStock ? '' : 'opacity-50 cursor-not-allowed'}`} disabled={!isInStock}> {isInStock ? 'Add to Cart' : 'Out of Stock'}</Button>
           </div>
         </div>
       </div>
@@ -117,7 +108,7 @@ const ProductCard = ({ product, viewMode = 'grid' }) => {
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between h-full">
             <div className="flex-1">
               <Link to={`/products/${productSlug}`}>
-                <h3 className="text-lg font-semibold text-gray-900 group-hover:text-indigo-600 transition-colors mb-2">
+                <h3 className="text-lg font-semibold text-gray-900 group-hover:text-orange-600 transition-colors mb-2">
                   {productName}
                 </h3>
               </Link>
@@ -134,16 +125,7 @@ const ProductCard = ({ product, viewMode = 'grid' }) => {
             </div>
             
             <div className="flex items-center gap-3 sm:flex-col sm:items-end">
-              <button
-                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  isInStock 
-                    ? 'bg-indigo-600 text-white hover:bg-indigo-700' 
-                    : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                }`}
-                disabled={!isInStock}
-              >
-                {isInStock ? 'Add to Cart' : 'Out of Stock'}
-              </button>
+              <Button className={`px-4 py-2 rounded-lg font-medium ${isInStock ? '' : 'opacity-50 cursor-not-allowed'}`} disabled={!isInStock}>{isInStock ? 'Add to Cart' : 'Out of Stock'}</Button>
             </div>
           </div>
         </div>

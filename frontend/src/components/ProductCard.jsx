@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext'
 // ...existing code...
 import { useNavigate } from 'react-router-dom'
 import { API_BASE } from '../api'
+import Button from './common/Button'
 
 // Custom hook for intersection observer
 const useIntersectionObserver = (options = {}) => {
@@ -372,7 +373,7 @@ const ProductCard = ({ product }) => {
           />
           
           {/* Buy Now Button */}
-          <button
+          <Button
             onClick={async () => {
               const avail = selectedVariant 
                 ? Number(selectedVariant.stock ?? selectedVariant.qty ?? selectedVariant.quantity ?? selectedVariant.inventory ?? selectedVariant.inventory_qty ?? 0) 
@@ -404,16 +405,13 @@ const ProductCard = ({ product }) => {
               }
             }}
             disabled={avail <= 0}
-            className={`w-full py-2 sm:py-2.5 lg:py-3 rounded-lg transition-all duration-200 flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold ${
-              avail > 0
-                ? 'bg-gradient-to-r from-orange-600 to-orange-700 text-white hover:from-orange-700 hover:to-orange-800 shadow-md hover:shadow-lg transform hover:-translate-y-0.5'
-                : 'bg-gray-200 text-gray-500 cursor-not-allowed'
-            }`}
+            variant="primary"
+            className={`w-full ${avail <= 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             <ShoppingCart size={14} className="sm:w-4 sm:h-4" />
             <span className="hidden xs:inline sm:inline">Buy Now</span>
             <span className="xs:hidden sm:hidden">Buy</span>
-          </button>
+          </Button>
         </div>
       
       </div>

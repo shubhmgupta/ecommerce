@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Menu, Search, ShoppingCart, User, LogOut, X, ChevronDown } from 'lucide-react'
+import Button from './common/Button'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 
@@ -81,7 +82,7 @@ export default function Navbar() {
             {/* Logo */}
             <div className="flex items-center">
               <Link to="/" className="flex items-center space-x-2">
-                <span className="text-xl font-bold text-gray-900 hidden sm:block">DesiMart</span>
+                <span className="text-xl font-bold text-orange-500 hidden sm:block">DesiMart</span>
               </Link>
             </div>
 
@@ -95,9 +96,9 @@ export default function Navbar() {
                     end={link.end}
                     className={({ isActive }) =>
                       `px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                        isActive 
-                          ? 'text-indigo-600 bg-indigo-50' 
-                          : 'text-gray-700 hover:text-indigo-600 hover:bg-gray-50'
+                          isActive 
+                  ? 'text-orange-600 bg-orange-50 hover:text-orange-700 hover:bg-orange-50' 
+                    : 'text-gray-700 hover:text-orange-600 hover:bg-gray-50'
                       }`
                     }
                   >
@@ -109,14 +110,14 @@ export default function Navbar() {
 
             {/* Search Bar - Desktop Only */}
             <div className="hidden md:flex flex-1 max-w-md mx-4">
-              <form onSubmit={handleSearch} className="relative w-full">
+                <form onSubmit={handleSearch} className="relative w-full">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="search"
                   placeholder="Search products..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                 />
               </form>
             </div>
@@ -126,7 +127,7 @@ export default function Navbar() {
               {/* Search Icon - Mobile Only */}
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
-                className="md:hidden p-2 text-gray-700 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-50"
+                className="md:hidden p-2 text-gray-700 hover:text-orange-600 transition-colors rounded-md hover:bg-gray-50"
               >
                 <Search className="w-6 h-6" />
               </button>
@@ -140,9 +141,9 @@ export default function Navbar() {
                   <div className="relative" ref={userMenuRef}>
                     <button
                       onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                      className="flex items-center space-x-2 text-sm font-medium text-gray-700 hover:text-indigo-600 transition-colors p-2 rounded-md hover:bg-gray-50"
+                      className="flex items-center space-x-2 text-sm font-medium text-gray-700 hover:text-orange-600 transition-colors p-2 rounded-md hover:bg-gray-50"
                     >
-                      <div className="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center">
+                      <div className="w-8 h-8 bg-orange-600 rounded-full flex items-center justify-center">
                         <span className="text-white text-xs font-semibold">
                           {(user.name || user.email || 'U').charAt(0).toUpperCase()}
                         </span>
@@ -181,16 +182,11 @@ export default function Navbar() {
                   <div className="flex items-center space-x-2">
                     <Link
                       to="/login"
-                      className="px-4 py-2 text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors"
+                      className="px-4 py-2 text-sm font-medium text-orange-600 hover:text-orange-700 transition-colors"
                     >
                       Login
                     </Link>
-                    <Link
-                      to="/register"
-                      className="px-4 py-2 text-sm font-medium bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
-                    >
-                      Sign up
-                    </Link>
+                    <Button href="/register" className="px-4 py-2 text-sm font-medium rounded-md">Sign up</Button>
                   </div>
                 )}
               </div>
@@ -199,7 +195,7 @@ export default function Navbar() {
               <div className="md:hidden">
                 <button
                   onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                  className="p-2 rounded-md text-gray-700 hover:text-indigo-600 hover:bg-gray-50 transition-colors"
+                      className="p-2 rounded-md text-gray-700 hover:text-orange-600 hover:bg-gray-50 transition-colors"
                 >
                   {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
                 </button>
@@ -221,10 +217,7 @@ export default function Navbar() {
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-gray-100">
               <Link to="/" onClick={closeMobileMenu} className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">DM</span>
-                </div>
-                <span className="text-xl font-bold text-gray-900">DesiMart</span>
+                <span className="text-xl font-bold text-orange-500">DesiMart</span>
               </Link>
               <button
                 onClick={closeMobileMenu}
@@ -245,16 +238,13 @@ export default function Navbar() {
                     placeholder="Search for products, categories..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent bg-white"
+                    className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent bg-white"
                   />
                 </div>
-                <button
-                  type="submit"
-                  className="w-full bg-indigo-600 text-white py-3 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center justify-center space-x-2"
-                >
+                <Button type="submit" className="w-full py-3 text-sm font-semibold flex items-center justify-center space-x-2">
                   <Search className="w-4 h-4" />
                   <span>Search</span>
-                </button>
+                </Button>
               </form>
             </div>
 
@@ -270,8 +260,8 @@ export default function Navbar() {
                     className={({ isActive }) =>
                       `block px-4 py-3 rounded-lg text-base font-medium transition-colors ${
                         isActive 
-                          ? 'text-indigo-600 bg-indigo-50' 
-                          : 'text-gray-700 hover:text-indigo-600 hover:bg-gray-50'
+                          ? 'text-orange-600 bg-orange-50 hover:text-orange-700 hover:bg-orange-50' 
+                          : 'text-gray-700 hover:text-orange-600 hover:bg-gray-50'
                       }`
                     }
                   >
@@ -284,7 +274,7 @@ export default function Navbar() {
               {user ? (
                 <div className="border-t border-gray-100 pt-6 mt-6">
                   <div className="flex items-center px-4 mb-4">
-                    <div className="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center mr-3">
+                    <div className="w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center mr-3">
                       <span className="text-white text-sm font-semibold">
                         {(user.name || user.email || 'U').charAt(0).toUpperCase()}
                       </span>
@@ -301,7 +291,7 @@ export default function Navbar() {
                         key={link.to}
                         to={link.to}
                         onClick={closeMobileMenu}
-                        className="block px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-indigo-600 hover:bg-gray-50 transition-colors"
+                        className="block px-4 py-3 rounded-lg text-base font-medium text-gray-700 hover:text-orange-600 hover:bg-gray-50 transition-colors"
                       >
                         {link.label}
                       </Link>
@@ -321,17 +311,11 @@ export default function Navbar() {
                   <Link
                     to="/login"
                     onClick={closeMobileMenu}
-                    className="block px-4 py-3 rounded-lg text-base font-medium text-indigo-600 hover:bg-indigo-50 transition-colors text-center"
+                    className="block px-4 py-3 rounded-lg text-base font-medium text-orange-600 hover:bg-orange-50 transition-colors text-center"
                   >
                     Login
                   </Link>
-                  <Link
-                    to="/register"
-                    onClick={closeMobileMenu}
-                    className="block px-4 py-3 rounded-lg text-base font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors text-center"
-                  >
-                    Sign up
-                  </Link>
+                  <Button href="/register" className="block px-4 py-3 rounded-lg text-base font-medium text-center">Sign up</Button>
                 </div>
               )}
             </div>
@@ -352,11 +336,11 @@ function CartButton() {
   return (
     <Link
       to="/cart"
-      className="relative p-2 text-gray-700 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-50"
+      className="relative p-2 text-gray-700 hover:text-orange-600 transition-colors rounded-md hover:bg-gray-50"
     >
       <ShoppingCart className="w-6 h-6" />
       {totalQty > 0 && (
-        <span className="absolute -top-1 -right-1 bg-indigo-600 text-white text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center">
+        <span className="absolute -top-1 -right-1 bg-orange-600 text-white text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center">
           {totalQty > 9 ? '9+' : totalQty}
         </span>
       )}
