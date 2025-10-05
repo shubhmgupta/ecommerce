@@ -9,6 +9,7 @@ import HomeBannerCrousel from '../components/common/HomeBannerCrousel';
 import { API_BASE, productsList, getCategories } from '../api'
 // Use native overflow-x scrolling for a simple, responsive category row
 import ProductCardSkeleton from '../components/common/ProductCardSkeleton'
+import CategoryCardSkeleton from '../components/common/CategoryCardSkeleton'
 
 const Home = () => {
   const [products, setProducts] = useState([]);
@@ -73,7 +74,7 @@ const Home = () => {
       </div>
 
       <div className="container mx-auto px-4 py-8 space-y-12">
-        {!loadingCategories && categories.length > 0 && (
+        {(!loadingCategories && categories.length > 0) ? (
           <section>
             <div className="flex items-center justify-between mb-6">
               <div>
@@ -108,6 +109,24 @@ const Home = () => {
               <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}`}</style>
             </div>
           </section>
+        ) : (
+          // show skeletons while loading categories
+          loadingCategories && (
+            <section>
+              <div className="relative">
+                <div className="overflow-x-auto no-scrollbar -mx-2 px-2" style={{ WebkitOverflowScrolling: 'touch' }}>
+                  <div className="flex gap-4 items-start snap-x snap-mandatory">
+                    {[...Array(6)].map((_, i) => (
+                      <div key={i} className="snap-start flex-shrink-0 w-44 sm:w-48 md:w-56">
+                        <CategoryCardSkeleton />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none;}`}</style>
+              </div>
+            </section>
+          )
         )}
 
         <section>
