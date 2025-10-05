@@ -26,6 +26,11 @@ import ResetPassword from './pages/ResetPassword'
 import PhonePeMockPayment from './pages/PhonePeMockPayment'
 import SearchPage from './pages/SearchPage'
 import CategoryDetail from './pages/CategoryDetail'
+import Privacy from './pages/Privacy'
+import Terms from './pages/Terms'
+import ReturnPolicy from './pages/ReturnPolicy'
+import Cookies from './pages/Cookies'
+import Accessibility from './pages/Accessibility'
 
 import AccountInsights from './pages/AccountInsights'
 import AdminLogin from './pages/admin/AdminLogin'
@@ -46,6 +51,7 @@ import Footer from './components/Footer'
 import { AuthProvider } from './context/AuthContext'
 import { CartProvider } from './context/CartContext'
 import ErrorBoundary from './components/common/ErrorBoundary'
+import ScrollToTop from './components/common/ScrollToTop'
 
 function App() {
   return (
@@ -87,6 +93,7 @@ function InnerApp(){
 
   return (
     <div className="w-full px-0">
+      <ScrollToTop />
       <Navbar />
 
       {isAdmin ? (
@@ -160,6 +167,12 @@ function InnerApp(){
               <Route path="/payment/success" element={<PaymentSuccess />} />
               <Route path="/payment/failed" element={<PaymentFailed />} />
               <Route path="/payment/phonepe/mock/:transactionId" element={<PhonePeMockPayment />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/return-policy" element={<ReturnPolicy />} />
+              <Route path="/cookies" element={<Cookies />} />
+              <Route path="/accessibility" element={<Accessibility />} />
+              <Route path="/returns" element={<Navigate to="/return-policy" replace />} />
             </Routes>
           </main>
           <Footer />

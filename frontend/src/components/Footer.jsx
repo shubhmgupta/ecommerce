@@ -30,7 +30,6 @@ const Footer = () => {
       { name: 'Order History', href: '/orders' },
       { name: 'Track Order', href: '/track-order' },
       { name: 'Returns', href: '/returns' },
-      { name: 'Wishlist', href: '/wishlist' }
     ],
     support: [
       { name: 'Help Center', href: '/help' },
