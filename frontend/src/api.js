@@ -207,6 +207,18 @@ export const getAttributes = async (opts = {}) => {
   return res
 }
 
+export const getBanners = async (opts = {}) => {
+  const cacheKey = 'banners'
+  if (!opts.force) {
+    const cached = cacheGet(cacheKey)
+    if (cached) return cached
+  }
+  const res = await request('/banners')
+  const payload = (res && res.data) ? res.data : res
+  cacheSet(cacheKey, payload, opts.ttl || 60)
+  return payload
+}
+
 export const productDetail = (id) => request(`/products/${id}`)
 
 export const getCart = () => request('/cart')

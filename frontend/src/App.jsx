@@ -40,6 +40,7 @@ import CouponsPage from './pages/admin/CouponsPage'
 // Lazy load admin components for better performance
 const AdminProducts = React.lazy(() => import('./pages/admin/AdminProducts'))
 const AdminCategories = React.lazy(() => import('./pages/admin/AdminCategories'))
+const AdminBanners = React.lazy(() => import('./pages/admin/AdminBanners'))
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import { AuthProvider } from './context/AuthContext'
@@ -106,6 +107,11 @@ function InnerApp(){
               <Route path="categories" element={
                 <Suspense fallback={<div className="p-6 flex items-center justify-center"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><span className="ml-2">Loading categories...</span></div>}>
                   <AdminCategories />
+                </Suspense>
+              } />
+              <Route path="banners" element={
+                <Suspense fallback={<div className="p-6">Loading banners...</div>}>
+                  <AdminBanners />
                 </Suspense>
               } />
               <Route path="coupons" element={<CouponsPage />} />

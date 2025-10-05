@@ -41,6 +41,8 @@ Route::get('categories/{id}/subcategories',[CategoryController::class,'subcatego
 Route::get('categories/{id}/products',[CategoryController::class,'products']);
 
 Route::get('attributes',[App\Http\Controllers\API\AttributeController::class,'index']);
+// Public banners for homepage
+Route::get('banners', [\App\Http\Controllers\API\BannerController::class, 'index']);
 Route::get('attributes/products',[App\Http\Controllers\API\AttributeController::class,'getProductAttributes']);
 
 // User routes
@@ -93,6 +95,8 @@ Route::middleware(['auth:sanctum','is_admin'])->prefix('admin')->group(function(
         Route::put('products/{product}/full',[\App\Http\Controllers\API\Admin\ProductAdminController::class,'updateFull']);
     Route::apiResource('attributes',AttributeDefinitionAdminController::class);
     Route::apiResource('attribute-values',AttributeValueAdminController::class);
+    // Banners admin
+    Route::apiResource('banners', \App\Http\Controllers\API\Admin\BannerAdminController::class);
     Route::apiResource('coupons',\App\Http\Controllers\API\Admin\CouponAdminController::class);
     Route::get('products/{product}/attributes',[ProductAttributeAdminController::class,'index']);
     Route::post('products/{product}/attributes',[ProductAttributeAdminController::class,'store']);
